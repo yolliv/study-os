@@ -2,7 +2,7 @@ const KEY='studyos.v1',$=s=>document.querySelector(s);
 const SUBJ=[['bio','Biologia',300,'biologia'],['mat','Matematyka',200,'matematyka'],['pol','Język polski',240,'polski'],['ang','Język angielski',210,'angielski'],['che','Chemia',120,'chemia'],['fiz','Fizyka',90,'fizyka'],['his','Hiszpański',0,'hiszpański']];
 const NAME=Object.fromEntries(SUBJ.map(x=>[x[0],x[1]]));NAME.lek='Lektury';
 const PAL=['#4a6bb8','#a8405a','#8a8d99','#dcdde4','#2f4a8a','#7d2a40','#5b5f6e','#b9bccb'];
-const COL=Object.fromEntries([...SUBJ.map(x=>x[0]),'lek'].map((k,i)=>[k,PAL[i]]));
+const COL=Object.fromEntries([...SUBJ.map(x=>x[0]),'lek'].map(k=>[k,`var(--c-${k})`]));
 const KIND={study:'Nauka',tutor:'Korepetycje',sheet:'Arkusz',read:'Czytanie'};
 const DAYS=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -58,7 +58,7 @@ Fizyka współczesna:Fizyka atomowa|Fizyka jądrowa`,his:`Gramatyka:Presente|Pre
 Słownictwo:Dom, rodzina, szkoła|Podróże i miejsca|Zdrowie i jedzenie|Praca i technologia
 Umiejętności:Rozumienie tekstu|Krótkie wypowiedzi pisemne|Wypowiedzi ustne`};
 function seedSyl(){const o={};let i=0;for(const[k,txt]of Object.entries(SYL))o[k]=txt.split('\n').map(l=>{const[n,t]=l.split(':');return{id:'d'+(++i),n,t:t.split('|').map(x=>({id:'t'+(++i),n:x.trim(),st:0,d:'',note:'',pr:'normalny',hard:false}))}});return o}
-let tab='dash',wo=0,ed=null,pending=null,sub='bio',xp={};S.syl=S.syl||seedSyl();S.cur=S.cur||{};
+let tab='dash',wo=0,ed=null,pending=null,sub='bio',xp={};S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];
 function toast(t){const e=$('#toast');e.textContent=t;e.className='s';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',2600)}
 const aset=()=>S.sets.find(x=>x.id==S.active)||S.sets[0];
 function compGoals(ws){const g={};SUBJ.forEach(x=>{const t=S.temp.find(t=>t.subj==x[0]&&ws>=wsOf(t.from)&&ws<=t.to);g[x[0]]=t?t.min:(aset().g[x[0]]||0)});return g}
@@ -74,45 +74,29 @@ function cards(ws){const st=wk(ws),g=goals(ws);
  return'<div class="grid">'+SUBJ.map(x=>{const id=x[0],d=st.by[id]||0,t=g[id],p=t?Math.round(d/t*100):0,c=status(ws,id,d,t);
  return`<div class="card ${c}" style="cursor:pointer" onclick="openS('${id}')"><div class="row"><b>${x[1]}</b><span class="pc">${t?p+'%':'—'}</span></div><div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>
  <div class="mu">${fmt(d)} / ${fmt(t)}${t?` · Pozostało: ${d>=t?'0 min ✓':fmt(t-d)}`:' · cel nieaktywny'}</div></div>`}).join('')+'</div>'}
-function dash(){const ws=wsOf(today()),st=wk(ws),g=goals(ws),tg=SUBJ.reduce((a,x)=>a+g[x[0]],0),p=tg?Math.round(st.total/tg*100):0;
- const ent=Object.entries(st.by).sort((a,b)=>b[1]-a[1])[0];
- const miss=SUBJ.map(x=>[x[0],Math.max(0,g[x[0]]-(st.by[x[0]]||0))]).sort((a,b)=>b[1]-a[1])[0];
- const ex=[...S.exams].filter(e=>e.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];
- const days=e=>Math.round((pd(e.date)-pd(today()))/864e5);
- return`<div class="card"><div class="mu">Tydzień ${ws} – ${addD(ws,6)}</div><div class="row"><div><span class="big">${fmt(st.total)}</span> <span class="mu">z ${fmt(tg)}</span></div><div class="big">${p}%</div></div>
- <div class="bar"><i style="width:${Math.min(100,p)}%"></i></div><div class="mu">Pozostało: ${fmt(Math.max(0,tg-st.total))} · Sesji: ${st.count}</div></div>
- ${cards(ws)}
- <div class="grid" style="margin-top:12px">
- <div class="card"><div class="mu">Najwięcej czasu</div><b>${ent?NAME[ent[0]]+' · '+fmt(ent[1]):'—'}</b></div>
- <div class="card"><div class="mu">Najwięcej brakuje</div><b>${miss&&miss[1]?NAME[miss[0]]+' · '+fmt(miss[1]):'Nic nie brakuje'}</b></div>
- <div class="card"><div class="mu">Najbliższy egzamin</div><b>${ex?NAME[ex.subj]+' · za '+days(ex)+' dni':'—'}</b></div>
- <div class="card"><div class="mu">Lektury (cel 30 min/dzień)</div><b>${fmt(st.read)} / ${fmt(210)}</b></div></div>${curW()}`}
-function week(){const ws=addD(wsOf(today()),wo*7),st=wk(ws);
- const rows=DAYS.map((n,i)=>{const d=addD(ws,i),ss=st.days[d]||[],by={};let tot=0,tu=0,sh=0,rd=0;
-  ss.forEach(s=>{if(s.subj=='lek'){rd+=s.m;return}by[s.subj]=(by[s.subj]||0)+s.m;tot+=s.m;if(s.k=='tutor')tu+=s.m;if(s.k=='sheet')sh+=s.m});
-  const seg=Object.entries(by).map(([k,v])=>`<i style="width:${v/Math.max(tot,1)*100}%;background:${COL[k]}"></i>`).join('');
-  return`<div class="card"><div class="row"><b>${n} <span class="mu">${d.slice(5)}</span></b><b>${fmt(tot)}</b></div><div class="seg" style="margin:8px 0">${seg}</div>
-  <div class="mu">${Object.entries(by).map(([k,v])=>NAME[k]+' '+fmt(v)).join(' · ')||'Brak sesji'}</div>
-  <div class="mu">Korepetycje: ${fmt(tu)} · Arkusze: ${fmt(sh)} · Lektury: ${fmt(rd)}</div></div>`}).join('');
- return`<div class="row" style="margin-bottom:12px"><div><button onclick="wo--;render()">←</button> <button onclick="wo=0;render()">Ten tydzień</button> <button onclick="wo++;render()">→</button></div>
- <b>${ws} – ${addD(ws,6)}</b><span>${fmt(st.total)} · ${st.count} sesji</span></div>${cards(ws)}<div style="height:12px"></div>${rows}
- ${planCard(ws)}<div class="mu">Korepetycje i arkusze są częścią czasu przedmiotu (liczone raz).</div>`}
+let sesN=40;
 function sessions(){const e=ed&&S.sessions.find(s=>s.id==ed),v=e||{s:today()+'T12:00',m:0,subj:'bio',k:'study',n:''};
  const opt=(a,sel)=>a.map(([k,n])=>`<option value="${k}" ${k==sel?'selected':''}>${n}</option>`).join('');
- const list=[...S.sessions].sort((a,b)=>a.s<b.s?1:-1).slice(0,60).map(s=>`<tr><td>${s.s.replace('T',' ')}</td><td>${NAME[s.subj]}</td><td>${fmt(s.m)}</td><td class="mu">${KIND[s.k]}${s.src=='forest'?' · Forest':''}</td>
- <td><button onclick="ed='${s.id}';render()">Edytuj</button> <button onclick="del('${s.id}')">Usuń</button></td></tr>`).join('');
+ const src=s=>s.src=='forest'?'Forest':s.src=='timer'?'Licznik':s.src=='plan'?'Z planu':'Ręcznie';
+ const all=[...S.sessions].sort((a,b)=>a.s<b.s?1:-1),by={};
+ all.slice(0,sesN).forEach(s=>(by[s.s.slice(0,10)]=by[s.s.slice(0,10)]||[]).push(s));
+ const hist=Object.entries(by).map(([d,ss])=>`<div class="dayh"><b>${dlab(d)}</b><span class="mu">${fmt(ss.filter(s=>s.subj!='lek').reduce((a,s)=>a+s.m,0))}</span></div>`
+  +ss.map(s=>`<div class="srow" style="--sc:${COL[s.subj]}"><span class="mu">${s.s.slice(11)}</span><span><b>${NAME[s.subj]}</b>${findT(s.top)?' <span class="mu">· '+esc(findT(s.top).n)+'</span>':''}</span><span>${fmt(s.m)}</span><span class="mu">${src(s)}</span>
+  <span class="f"><button onclick="ed='${s.id}';render();scrollTo(0,0)">Edytuj</button><button onclick="del('${s.id}')">Usuń</button></span></div>`).join('')).join('');
  let imp='';if(pending){const tags=[...new Set(pending.rows.map(r=>r.t))];
   imp=`<div class="mu" style="margin:10px 0">Wykryto ${pending.rows.length} sesji. Przypisz tagi Forest do przedmiotów:</div>`+tags.map((t,i)=>{const cur=S.tagMap[t.toLowerCase()]||guess(t);
   return`<div class="f" style="margin-bottom:6px"><b style="min-width:120px">${esc(t||'(bez tagu)')}</b><select id="m${i}">${opt([...SUBJ.map(x=>[x[0],x[1]]),['lek','Lektury'],['skip','Pomiń']],cur)}</select></div>`}).join('')+`<button class="pr" onclick="doImport()">Importuj</button>`}
- return`<div class="card"><h3>Import z Forest (CSV)</h3><div class="mu" style="margin-bottom:8px">Forest nie ma publicznego API — importuj plik CSV z historią. Ponowny import nie dubluje sesji.</div>
- <input type="file" accept=".csv,text/csv,text/plain" onchange="readCSV(this.files[0])">${imp}</div>
- <div class="card"><h3>${e?'Edytuj sesję':'Dodaj sesję ręcznie'}</h3><div class="f">
+ const form=`<div class="card"><h3>${e?'Edytuj sesję':'Dodaj sesję ręcznie'}</h3><div class="f">
  <label>Data<input type="date" id="fd" value="${v.s.slice(0,10)}"></label><label>Godzina<input type="time" id="ft" value="${v.s.slice(11,16)}"></label>
  <label>Czas (np. 1:30, 45 min)<input type="text" id="fm" value="${v.m?fmt(v.m):''}" size="12"></label>
  <label>Przedmiot<select id="fs">${opt([...SUBJ.map(x=>[x[0],x[1]]),['lek','Lektury']],v.subj)}</select></label>
  <label>Rodzaj<select id="fk">${opt([['study','Nauka'],['tutor','Korepetycje'],['sheet','Arkusz']],v.k)}</select></label>
- <button class="pr" onclick="saveS()">${e?'Zapisz':'Dodaj'}</button>${e?'<button onclick="ed=null;render()">Anuluj</button>':''}</div></div>
- <div class="card"><h3>Ostatnie sesje</h3><div style="overflow-x:auto"><table>${list||'<tr><td class="mu">Brak sesji</td></tr>'}</table></div></div>`}
+ <button class="pr" onclick="saveS()">${e?'Zapisz':'Dodaj'}</button>${e?'<button onclick="ed=null;render()">Anuluj</button>':''}</div></div>`;
+ return`${e?form:''}<div class="card"><h3>Archiwum sesji</h3><div class="mu" style="margin-bottom:8px">Zakończone sesje: z licznika, z Forest i wpisane ręcznie. Sesję zaczniesz bezpośrednio na stronie „Dzisiaj”.</div>${hist||'<div class="mu">Brak sesji</div>'}
+ ${all.length>sesN?`<button style="margin-top:10px" onclick="sesN+=40;render()">Pokaż starsze (${all.length-sesN})</button>`:''}</div>
+ <div class="card"><h3>Import z Forest (CSV)</h3><div class="mu" style="margin-bottom:8px">Forest nie ma publicznego API — importuj plik CSV z historią. Ponowny import nie dubluje sesji, a sesje nakładające się na zapisane licznikiem są pomijane.</div>
+ <input type="file" accept=".csv,text/csv,text/plain" onchange="readCSV(this.files[0])">${imp}</div>
+ ${e?'':form}`}
 function guess(t){const n=t.toLowerCase().trim();if(!n)return'skip';if(n.includes('lektur'))return'lek';const x=SUBJ.find(x=>n.includes(x[3])||x[3].includes(n));return x?x[0]:'skip'}
 function saveS(){const d=$('#fd').value,t=$('#ft').value||'12:00',m=pdur($('#fm').value),subj=$('#fs').value;
  if(!d||!m||m<=0){toast('Podaj datę i czas, np. 1:30');return}
@@ -121,7 +105,7 @@ function saveS(){const d=$('#fd').value,t=$('#ft').value||'12:00',m=pdur($('#fm'
  if(cl){toast('Nakłada się z sesją '+cl.s.replace('T',' ')+' ('+(cl.src=='forest'?'Forest':'ręczna')+') — zmień godzinę lub edytuj tamtą');return}
  if(ed){Object.assign(S.sessions.find(s=>s.id==ed),o);ed=null}else S.sessions.push({id:'m'+Date.now(),src:'manual',n:'',...o});
  save();render();toast('Zapisano')}
-function del(id){if(!confirm)return;S.sessions=S.sessions.filter(s=>s.id!=id);save();render()}
+function del(id){if(!confirm('Usunąć tę sesję z archiwum?'))return;S.sessions=S.sessions.filter(s=>s.id!=id);save();render()}
 function parseCSV(t){t=t.replace(/^\uFEFF/,'');const f=t.split(/\r?\n/)[0],dl=(f.match(/;/g)||[]).length>(f.match(/,/g)||[]).length?';':',',rows=[];let r=[],c='',q=false;
  for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=h}else if(h=='"')q=true;else if(h==dl){r.push(c);c=''}
  else if(h=='\n'||h=='\r'){if(h=='\r'&&t[i+1]=='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=h}
@@ -141,10 +125,11 @@ async function readCSV(f){if(!f)return;const rows=parseCSV(await f.text()),h=row
  pending={rows:out};render();toast('Wczytano '+out.length+' sesji')}
 function doImport(){const tags=[...new Set(pending.rows.map(r=>r.t))];const map={};
  tags.forEach((t,i)=>{map[t]=$('#m'+i).value;S.tagMap[t.toLowerCase()]=map[t]});
- const have=new Set(S.sessions.map(s=>s.h).filter(Boolean));let add=0,dup=0;
- pending.rows.forEach(r=>{const sub=map[r.t];if(sub=='skip')return;const h=r.s+'|'+r.m+'|'+r.t;if(have.has(h)){dup++;return}have.add(h);
+ const have=new Set(S.sessions.map(s=>s.h).filter(Boolean));let add=0,dup=0,ovl=0;
+ pending.rows.forEach(r=>{const sub=map[r.t];if(sub=='skip')return;const h=r.s+'|'+r.m+'|'+r.t;if(have.has(h)){dup++;return}
+  {const a0=new Date(r.s),a1=new Date(+a0+r.m*6e4);if(S.sessions.some(s=>s.src=='timer'&&s.subj==sub&&new Date(s.s)<a1&&a0<new Date(+new Date(s.s)+s.m*6e4))){ovl++;return}}have.add(h);
   S.sessions.push({id:'f'+Date.now()+add,s:r.s,m:r.m,t:r.t,h,subj:sub,k:sub=='lek'?'read':'study',src:'forest',n:''});add++});
- pending=null;freeze();save();render();toast(`Dodano ${add}, pominięto duplikaty: ${dup}`)}
+ pending=null;freeze();save();render();toast(`Dodano ${add}, duplikaty: ${dup}${ovl?', nakładające się na licznik: '+ovl:''}`)}
 function goalsV(){const ws=wsOf(today()),a=aset(),cur=goals(ws);
  const rows=SUBJ.map(x=>`<tr><td>${x[1]}</td><td><input type="text" size="7" value="${fmt(a.g[x[0]]||0)}" onchange="setG('${x[0]}',this.value,0)"></td>
  <td><input type="text" size="7" value="${fmt(cur[x[0]])}" onchange="setG('${x[0]}',this.value,1)"></td></tr>`).join('');
@@ -166,7 +151,7 @@ function exams(){const dd=e=>Math.round((pd(e.date)-pd(today()))/864e5);
  <div class="f"><input type="date" value="${e.date}" onchange="S.exams[${i}].date=this.value;save();render()"><select onchange="S.exams[${i}].prio=this.value;save()">${['niski','normalny','wysoki'].map(p=>`<option ${p==e.prio?'selected':''}>${p}</option>`).join('')}</select></div></div>`).join('');
  return l+'<div class="mu">Egzamin nie kończy nauki przedmiotu. Cel egzaminacyjny ustawisz w zakładce Cele.</div>'}
 function exportD(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='study-os-backup-'+today()+'.json';a.click()}
-async function importD(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
+async function importD(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.run=null;S.rdInit=S.rdInit||0;normP();save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
 const MS=['Nie rozpoczęto','W trakcie nauki','Wymaga powtórki','W większości opanowany','Opanowany'],MW=[0,.3,.4,.75,1];
 const prog=a=>a.length?Math.round(a.reduce((x,t)=>x+MW[t.st],0)/a.length*100):0;
 const DZ={I:'Wymagania przekrojowe',II:'Mechanika',III:'Mechanika bryły sztywnej',IV:'Grawitacja i elementy astronomii',V:'Drgania',VI:'Termodynamika',VII:'Elektrostatyka',VIII:'Prąd elektryczny',IX:'Magnetyzm',X:'Fale i optyka',XI:'Fizyka atomowa',XII:'Elementy fizyki relatywistycznej i fizyka jądrowa'};
@@ -347,41 +332,13 @@ function topicV(){const t=findT(ct),D=t&&OPR[t.q];if(!D)return'<div class="card"
  ${sec('Materiały do nauki',D.mat.map(m=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><a href="${m[3]}" target="_blank" rel="noopener" style="color:var(--ac)"><b>${esc(m[0])}</b></a> <span class="mu">· ${m[4]}</span><div class="mu">${esc(m[1])}</div><div>${esc(m[2])}</div><div class="mu">Zagadnienia: ${esc(m[5])}</div></div>`).join('')+'<div class="mu">Adresy i tytuły potwierdziłem w wynikach wyszukiwania ZPE; nie otwierałem każdego w przeglądarce.</div>')}
  <div class="card"><h3>Sprawdź wiedzę</h3><div class="f" style="margin-bottom:12px">${lvb}</div>${quiz}${R?'':'<button class="pr" onclick="finishQ()">Zakończ i sprawdź</button>'}${R?`<button onclick="setLv('${qz.lvl}')">Spróbuj ponownie</button>`:''}</div>${res}
  <div class="mu">Zasady statusu: wynik poniżej 60% ustawia „Wymaga powtórki”. Status „Opanowany” wymaga dwóch wyników co najmniej 85% w testach z zadaniami na zastosowanie, z różnych dni.${hist?'<br>Ostatnie wyniki: '+hist:''}</div>`}
-let sf='all',pw=0,pv='w',pdy=today(),pf=null;
+let sf='all';
 const fl=t=>sf=='all'||(sf=='0'?t.st==0:sf=='1'?t.st>=1&&t.st<=3:t.st==4);
-const PL=()=>S.plan=S.plan||[];
-const hm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60),t2m=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
-const pcs=v=>Math.min(100,Math.round(v*100))+'%';
-function bk(b){const t=findT(b.top);return`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><div><b>${b.t}–${hm(t2m(b.t)+b.m)}</b> ${NAME[b.subj]} <span class="mu">${fmt(b.m)}${t?' · '+esc(t.n):''}${b.n?' · '+esc(b.n):''}</span></div><div class="f"><button onclick="pEdit('${b.id}')">Edytuj</button><button onclick="pMv('${b.id}',-1)">◀</button><button onclick="pMv('${b.id}',1)">▶</button><button onclick="pCp('${b.id}')">Kopiuj</button><button onclick="pDel('${b.id}')">Usuń</button></div></div>`}
-function pNew(){pf={d:pv=='d'?pdy:today(),t:'16:00',m:60,subj:'bio',top:'',n:'',id:null};render()}
-function pNew2(d){pNew();pf.d=d;render()}
-function pEdit(id){pf={...PL().find(b=>b.id==id)};render();scrollTo(0,0)}
-function pCp(id){pf={...PL().find(b=>b.id==id),id:null,cp:1};render();scrollTo(0,0)}
-function pMv(id,n){const b=PL().find(x=>x.id==id);b.d=addD(b.d,n);save();render()}
-function pDel(id){S.plan=PL().filter(b=>b.id!=id);save();render()}
-function pSave(){if(!pf.d||!pf.t||!pf.m||pf.m<=0){toast('Uzupełnij dzień, godzinę i czas');return}const o={d:pf.d,t:pf.t,m:pf.m,subj:pf.subj,top:pf.top,n:pf.n};PL();if(pf.id)Object.assign(S.plan.find(b=>b.id==pf.id),o);else S.plan.push({id:'b'+Date.now(),...o});pf=null;save();render();toast('Zapisano')}
-function planForm(){if(!pf)return`<div style="margin-bottom:12px"><button class="pr" onclick="pNew()">+ Dodaj blok</button></div>`;
- const o=SUBJ.map(x=>`<option value="${x[0]}" ${x[0]==pf.subj?'selected':''}>${x[1]}</option>`).join('');
- const to='<option value="">— bez tematu —</option>'+S.syl[pf.subj].map(d=>`<optgroup label="${esc(d.n)}">${d.t.map(t=>`<option value="${t.id}" ${t.id==pf.top?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
- return`<div class="card"><h3>${pf.id?'Edytuj blok':pf.cp?'Kopiuj blok — wybierz nowy dzień':'Nowy blok'}</h3><div class="f"><label>Dzień<input type="date" value="${pf.d}" onchange="pf.d=this.value"></label><label>Start<input type="time" value="${pf.t}" onchange="pf.t=this.value"></label><label>Czas (np. 1:30)<input type="text" size="8" value="${fmt(pf.m)}" onchange="pf.m=pdur(this.value)||pf.m"></label><label>Przedmiot<select onchange="pf.subj=this.value;pf.top='';render()">${o}</select></label><label>Temat (opcjonalnie)<select onchange="pf.top=this.value" style="max-width:100%">${to}</select></label><label>Notatka<input type="text" value="${esc(pf.n)}" onchange="pf.n=this.value"></label><button class="pr" onclick="pSave()">Zapisz</button><button onclick="pf=null;render()">Anuluj</button></div></div>`}
-function planCard(ws){const st=wk(ws),g=goals(ws),cur=wsOf(today()),pl=PL().filter(b=>b.d>=ws&&b.d<addD(ws,7)),idx=ws==cur?Math.round((pd(today())-pd(ws))/864e5):ws<cur?7:-1;
- const um=Object.values(S.syl).flat().flatMap(d=>d.t).filter(t=>t.u&&t.u>=ws&&t.u<addD(ws,7)).length;
- const rows=SUBJ.map(x=>{const id=x[0],G=g[id],P=pl.filter(b=>b.subj==id).reduce((a,b)=>a+b.m,0),A=st.by[id]||0;if(!G&&!P&&!A)return'';let h='';
-  if(G&&idx>=0&&idx<7){if(P<G*.8&&idx<6)h='zaplanowano mniej niż cel';else if(idx>=3&&A<G*(idx/7)*.5)h='zaniedbany względem upływu tygodnia'}if(G&&A>G*1.5)h='czas ponad 150% celu';
-  return`<div style="margin-bottom:10px"><div class="row"><b>${x[1]}</b><span class="mu">plan ${fmt(P)} · zrobione ${fmt(A)} · cel ${fmt(G)}</span></div>${G?`<div class="bar" style="margin:6px 0 3px"><i style="width:${pcs(A/G)}"></i></div><div class="bar" style="height:4px;margin:0"><i style="width:${pcs(P/G)};background:var(--mu)"></i></div>`:''}${h?`<div style="color:var(--wn);font-size:13px">${h}</div>`:''}</div>`}).join('');
- return`<div class="card"><h3>Plan, realizacja i cele</h3>${rows||'<div class="mu">Brak danych w tym tygodniu</div>'}<div class="mu">Gruby pasek: faktyczny czas (Forest i wpisy ręczne), cienki: zaplanowany. Sygnały są tylko informacją — nic nie zmieniam w Twoim planie. Tematy oznaczone „Umiem” w tym tygodniu: ${um} (liczone od wprowadzenia tej funkcji).</div></div>`}
-function planWeek(ws){const days=DAYS.map((n,i)=>{const d=addD(ws,i),bs=PL().filter(b=>b.d==d).sort((a,b)=>a.t<b.t?-1:1),tot=bs.reduce((a,b)=>a+b.m,0);
- return`<div class="card"><div class="row"><b>${n} <span class="mu">${d.slice(5)}</span></b><span class="mu">${fmt(tot)} <button onclick="pNew2('${d}')">+ blok</button></span></div>${bs.map(bk).join('')||'<div class="mu">Brak bloków</div>'}</div>`}).join('');return planCard(ws)+days}
-function planDay(d){const bs=PL().filter(b=>b.d==d).sort((a,b)=>a.t<b.t?-1:1),tot=bs.reduce((a,b)=>a+b.m,0),ss=S.sessions.filter(s=>s.s.slice(0,10)==d).sort((a,b)=>a.s<b.s?-1:1),act=ss.filter(s=>s.subj!='lek').reduce((a,s)=>a+s.m,0),rd=ss.filter(s=>s.subj=='lek').reduce((a,s)=>a+s.m,0);
- return`<div class="card"><div class="row"><b>${DAYS[(pd(d).getDay()+6)%7]} ${d}</b><button onclick="pNew2('${d}')">+ blok</button></div><div class="row" style="margin-top:8px"><span>Zaplanowano: <b>${fmt(tot)}</b></span><span>Rzeczywiście: <b>${fmt(act)}</b></span></div><div class="bar"><i style="width:${tot?pcs(act/tot):'0%'}"></i></div>${bs.map(bk).join('')||'<div class="mu">Brak bloków na ten dzień</div>'}</div>
- <div class="card"><h3>Rzeczywiste sesje</h3>${ss.map(s=>`<div class="row mu"><span>${s.s.slice(11)} · ${NAME[s.subj]}${findT(s.top)?' · '+esc(findT(s.top).n):''}</span><span>${fmt(s.m)} · ${s.src=='forest'?'Forest':'ręcznie'}</span></div>`).join('')||'<div class="mu">Brak sesji</div>'}${rd?`<div class="mu">Lektury: ${fmt(rd)} (osobny licznik)</div>`:''}</div>`}
-function planV(){ensure();const ws=addD(wsOf(today()),pw*7);
- const head=`<div class="row" style="margin-bottom:12px"><div class="f"><button class="${pv=='w'?'on':''}" onclick="pv='w';render()">Tydzień</button><button class="${pv=='d'?'on':''}" onclick="pv='d';render()">Dzień</button></div>`+(pv=='w'?`<div><button onclick="pw--;render()">←</button> <button onclick="pw=0;render()">Ten tydzień</button> <button onclick="pw++;render()">→</button></div><b>${ws} – ${addD(ws,6)}</b>`:`<div><button onclick="pdy=addD(pdy,-1);render()">←</button> <button onclick="pdy=today();render()">Dziś</button> <button onclick="pdy=addD(pdy,1);render()">→</button></div><input type="date" value="${pdy}" onchange="pdy=this.value||today();render()">`)+'</div>';
- return head+planForm()+(pv=='w'?planWeek(ws):planDay(pdy))}
-const TABS=[['dash','Dashboard'],['week','Tydzień'],['sessions','Sesje'],['goals','Cele'],['plan','Plan'],['subj','Przedmioty'],['exams','Egzaminy']];
-const views={dash:()=>dash(),week:()=>week(),sessions:()=>sessions(),goals:()=>goalsV(),plan:()=>planV(),subj:()=>subjV(),exams:()=>exams(),topic:()=>topicV()};
-function render(){document.documentElement.dataset.theme=S.theme;
- $('#app').innerHTML=`<nav><b>Study OS</b>${TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('')}<span class="sp"></span>
- <button onclick="S.theme=S.theme=='dark'?'light':'dark';save();render()">◐</button><button onclick="exportD()">Eksport</button>
- <button onclick="document.getElementById('bk').click()">Import</button><input id="bk" type="file" accept=".json" hidden onchange="importD(this.files[0])"></nav>`+views[tab]()}
-freeze();save();render();
+const TABS=[['dash','Dzisiaj','◷'],['plan','Plan','▦'],['subj','Przedmioty','☰'],['sessions','Sesje','⟲']];
+const views={dash:()=>dash(),plan:()=>planV(),sessions:()=>sessions(),subj:()=>subjV(),topic:()=>topicV()};
+function go(t){tab=t;render();scrollTo(0,0)}
+function render(){document.documentElement.dataset.theme=S.theme;const act=tab=='topic'?'subj':tab;
+ $('#app').innerHTML=`<header class="top"><b class="brand">Study OS</b>
+ <nav class="tabs">${TABS.map(t=>`<button class="${act==t[0]?'on':''} ${t[0]=='sessions'?'minor':''}" onclick="go('${t[0]}')"><i>${t[2]}</i><span>${t[1]}</span></button>`).join('')}</nav><span class="sp"></span>
+ <details class="menu"><summary>⋯</summary><div><button onclick="S.theme=S.theme=='dark'?'light':'dark';save();render()">Motyw: jasny / ciemny</button><button onclick="exportD()">Eksport kopii</button>
+ <button onclick="document.getElementById('bk').click()">Import kopii</button></div></details><input id="bk" type="file" accept=".json" hidden onchange="importD(this.files[0])"></header>`+runBar()+`<main>${views[tab]()}</main>`+modals()}
