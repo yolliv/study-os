@@ -11,7 +11,8 @@ const hm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60),t2m=s=>{const[h,m]=s.split(':
 const nowM=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
 const pcs=v=>Math.min(100,Math.round(v*100))+'%';
 const dlab=d=>{const x=pd(d);return DAYS[dowOf(d)]+', '+x.getDate()+' '+MON[x.getMonth()]};
-const ttl=e=>e.kind=='read'?'Lektura':NAME[e.subj];
+const ttl=e=>{if(e.kind=='read'){const b=bookOf(e.top);return b?b.t:'Lektura'}return NAME[e.subj]};
+const subN=e=>{if(e.kind=='read'){const b=bookOf(e.top);return b?b.a:''}return topN(e)};
 let pw=0,pseg='w',pdy=today(),mdet=null,medit=null,mstop=null;
 
 /* ---------- dane: wydarzenia z bloków i serii ---------- */
@@ -25,7 +26,7 @@ function evs(a,b){const out=[],ov=new Set();
  return out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.t<y.t?-1:x.t>y.t?1:0)}
 const evOf=(key,d)=>evs(d,d).find(e=>e.key==key);
 const doneMin=key=>S.sessions.filter(s=>s.bk==key).reduce((a,s)=>a+s.m,0);
-function normP(){S.series=S.series||[];S.plan=S.plan||[];S.run=S.run||null;
+function normP(){S.series=S.series||[];S.plan=S.plan||[];S.books=S.books||[];S.run=S.run||null;
  if(!S.rdInit){S.rdInit=1;if(!S.series.some(s=>s.id=='rd'))S.series.push({id:'rd',kind:'read',subj:'lek',top:'',n:'',dows:[0,1,2,3,4,5,6],t:'20:00',m:30,from:today(),to:'',skip:[],on:true})}}
 
 /* ---------- licznik sesji ---------- */
@@ -42,7 +43,7 @@ function stopSave(){const m=pdur($('#sm_m').value);if(!m||m<=0){toast('Podaj cza
  if(cl&&!confirm('Ta sesja nakłada się na zapisaną sesję z '+cl.s.replace('T',' ')+' ('+(cl.src=='forest'?'Forest':'inna')+'). Zapisać mimo to?'))return;
  const o={id:'r'+Date.now(),src:'timer',n:'',s:iso(a0),m,subj:r.subj,k:r.kind=='read'?'read':'study',t:NAME[r.subj]};
  if(r.top)o.top=r.top;if(r.key)o.bk=r.key;
- S.sessions.push(o);if(r.top){const t=findT(r.top);if(t)touch(t)}
+ S.sessions.push(o);if(r.top){const t=findT(r.top);if(t)touch(t);const bk=bookOf(r.top);if(bk&&bk.st==0)setBook(bk.id,1,true)}
  S.run=null;mstop=null;save();render();toast('Sesja zapisana w archiwum')}
 function markDone(key,d){const e=evOf(key,d);if(!e)return;
  if(doneMin(key)){S.sessions=S.sessions.filter(s=>!(s.bk==key&&s.src=='plan'));toast('Cofnięto')}
@@ -51,7 +52,7 @@ function markDone(key,d){const e=evOf(key,d);if(!e)return;
 
 /* ---------- dashboard „Dzisiaj" ---------- */
 function nowLine(now){return`<div class="nowline"><span>${hm(now)}</span></div>`}
-function evCard(e,now,nxt){const s=t2m(e.t),end=s+e.m,td=e.d==today(),run=S.run&&S.run.key==e.key,dn=doneMin(e.key),t=findT(e.top);
+function evCard(e,now,nxt){const s=t2m(e.t),end=s+e.m,td=e.d==today(),run=S.run&&S.run.key==e.key,dn=doneMin(e.key),tn=subN(e);
  const live=td&&now>=s&&now<end,past=td&&end<=now&&!dn&&!run;
  const cls=[run?'going':dn?'done':live?'live':'',nxt==e.key?'next':'',past?'past':''].join(' ');
  const chip=run?'<span class="pill on">● W trakcie</span>':dn?`<span class="pill">✓ ${fmt(dn)}${e.kind=='study'?' / '+fmt(e.m):''}</span>`:live?'<span class="pill on">Teraz</span>':nxt==e.key?`<span class="pill">Za ${fmt(s-now)}</span>`:'';
@@ -62,7 +63,7 @@ function evCard(e,now,nxt){const s=t2m(e.t),end=s+e.m,td=e.d==today(),run=S.run&
  return`<div class="evrow"><div class="et"><b>${e.t}</b><span>${hm(end)}</span></div>
  <div class="ev k-${e.kind} ${cls}" style="--sc:${COL[e.subj]}" onclick="openDm('${e.key}','${e.d}')">
   <div class="row"><div><b class="evt">${ttl(e)}</b> <span class="bd">${KL[e.kind]}</span></div>${chip}</div>
-  ${t||e.n?`<div class="mu evs">${t?esc(t.n):''}${t&&e.n?' · ':''}${e.n?esc(e.n):''}</div>`:''}
+  ${tn||e.n?`<div class="mu evs">${tn?esc(tn):''}${tn&&e.n?' · ':''}${e.n?esc(e.n):''}</div>`:''}
   ${act.length?`<div class="f evact">${act.join('')}</div>`:''}</div></div>`}
 function dash(){const d=today(),ws=wsOf(d),st=wk(ws),g=goals(ws),tg=SUBJ.reduce((a,x)=>a+g[x[0]],0),p=tg?Math.round(st.total/tg*100):0;
  const list=evs(d,d),now=nowM(),nxt=(list.find(e=>t2m(e.t)>now&&!doneMin(e.key))||{}).key;
@@ -70,7 +71,7 @@ function dash(){const d=today(),ws=wsOf(d),st=wk(ws),g=goals(ws),tg=SUBJ.reduce(
  list.forEach(e=>{if(!nl&&t2m(e.t)>now){rail+=nowLine(now);nl=true}rail+=evCard(e,now,nxt)});if(list.length&&!nl)rail+=nowLine(now);
  if(!list.length)rail=`<div class="card empty"><b>Nic nie zaplanowano na dziś</b><div class="mu">Dodaj blok nauki albo uruchom szybką sesję.</div><button class="pr" onclick="newEv('${d}')">+ Zaplanuj blok</button></div>`;
  const free=S.sessions.filter(s=>s.s.slice(0,10)==d&&!list.some(e=>e.key==s.bk)).sort((a,b)=>a.s<b.s?-1:1),ft=free.filter(s=>s.subj!='lek').reduce((a,s)=>a+s.m,0);
- const fr=free.length?`<details class="free"><summary>Zrobione dziś poza planem · ${free.length} ${ft?'· '+fmt(ft):''}</summary>${free.map(s=>`<div class="srow" style="--sc:${COL[s.subj]}"><span class="mu">${s.s.slice(11)}</span><span><b>${NAME[s.subj]}</b>${findT(s.top)?' <span class="mu">· '+esc(findT(s.top).n)+'</span>':''}</span><span>${fmt(s.m)}</span></div>`).join('')}</details>`:'';
+ const fr=free.length?`<details class="free"><summary>Zrobione dziś poza planem · ${free.length} ${ft?'· '+fmt(ft):''}</summary>${free.map(s=>`<div class="srow" style="--sc:${COL[s.subj]}"><span class="mu">${s.s.slice(11)}</span><span><b>${NAME[s.subj]}</b>${topN(s)?' <span class="mu">· '+esc(topN(s))+'</span>':''}</span><span>${fmt(s.m)}</span></div>`).join('')}</details>`:'';
  const ex=S.exams.filter(e=>e.date>=d).sort((a,b)=>a.date<b.date?-1:1),exT=ex.filter(e=>e.date==d),exN=ex.filter(e=>e.date>d).slice(0,3),tu=list.filter(e=>e.kind=='tutor');
  const dl=e=>{const n=Math.round((pd(e.date)-pd(d))/864e5);return n==1?'jutro':'za '+n+' dni'};
  const side=exT.length||exN.length||tu.length?`<aside>
@@ -92,9 +93,9 @@ function calGrid(ws){const days=[...Array(7)].map((_,i)=>addD(ws,i)),all=evs(ws,
  const colH=days.map((d,i)=>{const items=lanes(all.filter(e=>e.d==d).map(ev=>({ev,s:t2m(ev.t),e:Math.min(t2m(ev.t)+ev.m,1440)})));
   const tot=all.filter(e=>e.d==d&&e.kind!='read').reduce((x,e)=>x+e.m,0),xs=S.exams.filter(x=>x.date==d);
   const head=`<div class="dh ${d==td?'today':''}"><small>${WD[i]}</small><b>${pd(d).getDate()}</b>${xs.map(x=>`<span class="xchip">Egzamin: ${NAME[x.subj]}</span>`).join('')}<small>${tot?fmt(tot):''}</small></div>`;
-  const evh=items.map(({ev,s,e,c,n})=>`<div class="gev k-${ev.kind}" draggable="true" ondragstart="dragEv(event,'${ev.key}','${ev.d}')" onclick="event.stopPropagation();openDm('${ev.key}','${ev.d}')" style="--sc:${COL[ev.subj]};top:${(s-a*60)/60*HH}px;height:${Math.max((e-s)/60*HH-2,20)}px;left:calc(${c/n*100}% + 1px);width:calc(${100/n}% - 3px)"><b>${ev.t}</b> ${ttl(ev)}${findT(ev.top)?'<br><span>'+esc(findT(ev.top).n)+'</span>':''}</div>`).join('');
+  const evh=items.map(({ev,s,e,c,n})=>`<div class="gev k-${ev.kind}" draggable="true" ondragstart="dragEv(event,'${ev.key}','${ev.d}')" onclick="event.stopPropagation();openDm('${ev.key}','${ev.d}')" style="--sc:${COL[ev.subj]};top:${(s-a*60)/60*HH}px;height:${Math.max((e-s)/60*HH-2,20)}px;left:calc(${c/n*100}% + 1px);width:calc(${100/n}% - 3px)"><b>${ev.t}</b> ${ttl(ev)}${subN(ev)?'<br><span>'+esc(subN(ev))+'</span>':''}</div>`).join('');
   const nl=d==td&&now>=a*60&&now<=b*60?`<div class="gnow" style="top:${(now-a*60)/60*HH}px"></div>`:'';
-  return{head,body:`<div class="dcol" ondragover="event.preventDefault()" ondrop="dropEv(event,'${d}',${a})" onclick="colClick(event,'${d}',${a})" style="height:${(b-a)*HH}px">${evh}${nl}</div>`}});
+  return{head,body:`<div class="dcol" ondragover="event.preventDefault()" ondrop="dropEv(event,'${d}',${a})" onmousedown="selStart(event,'${d}',${a})" style="height:${(b-a)*HH}px">${evh}${nl}</div>`}});
  return`<div class="cal" style="--hh:${HH}px"><div class="dh"></div>${colH.map(c=>c.head).join('')}<div class="tcol" style="height:${(b-a)*HH}px">${hrs}</div>${colH.map(c=>c.body).join('')}</div>`}
 function agendaDay(d){const list=evs(d,d),now=nowM(),td=d==today();let rail='',nl=false;
  list.forEach(e=>{if(td&&!nl&&t2m(e.t)>now){rail+=nowLine(now);nl=true}rail+=evCard(e,td?now:-1,null)});
@@ -113,7 +114,7 @@ function sumTbl(ws){const st=wk(ws),g=goals(ws),all=evs(ws,addD(ws,6)),P={},tu={
  <div class="row" style="margin-top:8px"><span><b>Łącznie zaplanowano na tydzień: ${fmt(stT+tuT+rd)}</b></span><button onclick="pseg='g';render()">Zmień cele →</button></div></div>`}
 function planWeek(ws){const days=[...Array(7)].map((_,i)=>addD(ws,i));if(!days.includes(pdy))pdy=days[0];
  const chips=days.map((d,i)=>{const n=evs(d,d).length;return`<button class="${d==pdy?'on':''}" onclick="pdy='${d}';render()"><small>${WD[i]}</small><b>${pd(d).getDate()}</b><i class="${n?'has':''}"></i></button>`}).join('');
- return`<div class="wdesk">${calGrid(ws)}<div class="mu" style="margin:6px 2px 14px">Kliknij pustą godzinę, by dodać blok. Przeciągnij blok, by go przenieść (seria: tylko to wystąpienie).</div></div>
+ return`<div class="wdesk">${calGrid(ws)}<div class="mu" style="margin:6px 2px 14px">Przeciągnij po pustej kolumnie, by zaznaczyć godziny (np. 10–12 = 2 h); samo kliknięcie dodaje blok na 1 h. Przeciągnij istniejący blok, by go przenieść (seria: tylko to wystąpienie).</div></div>
  <div class="wmob"><div class="dchips">${chips}</div><div class="rail">${agendaDay(pdy)}</div></div>${sumTbl(ws)}`}
 let dragK=null;
 function dragEv(ev,key,d){dragK={key,d,off:ev.offsetY};ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',key)}
@@ -123,18 +124,31 @@ function moveEv(key,od,nd,nt){const e=evOf(key,od);if(!e)return;
  if(e.src=='blk'){const b=PL().find(x=>x.id==e.id);b.d=nd;b.t=nt}
  else PL().push({id:'b'+Date.now(),sid:e.sid,od:e.od,kind:e.kind,subj:e.subj,top:e.top,n:e.n,d:nd,t:nt,m:e.m});
  save();render();toast(e.src=='ser'?'Przeniesiono tylko to wystąpienie':'Przeniesiono')}
-function colClick(ev,d,a){if(ev.target!==ev.currentTarget)return;const m=Math.round((a*60+ev.offsetY/HH*60)/30)*30;newEv(d,hm(Math.min(m,1380)))}
+/* zaznaczanie godzin: przeciągnij po pustej kolumnie (np. 10:00–12:00 = 2 h); samo kliknięcie = blok 1 h */
+let sel=null;
+const mAt=(s,y)=>Math.round((s.a*60+y/HH*60)/15)*15;
+function selStart(ev,d,a){if(ev.button!==0||ev.target!==ev.currentTarget)return;const col=ev.currentTarget,r=col.getBoundingClientRect(),y=ev.clientY-r.top;
+ sel={d,a,col,top:r.top,h:col.clientHeight,y0:y,y1:y,moved:false,el:null};ev.preventDefault()}
+document.addEventListener('mousemove',e=>{if(!sel)return;sel.y1=Math.max(0,Math.min(e.clientY-sel.top,sel.h));
+ if(!sel.moved&&Math.abs(sel.y1-sel.y0)<6)return;sel.moved=true;
+ if(!sel.el){sel.el=document.createElement('div');sel.el.className='gsel';sel.col.appendChild(sel.el)}
+ const s=mAt(sel,Math.min(sel.y0,sel.y1)),en=Math.max(mAt(sel,Math.max(sel.y0,sel.y1)),s+15);
+ sel.el.style.top=((s-sel.a*60)/60*HH)+'px';sel.el.style.height=((en-s)/60*HH)+'px';sel.el.textContent=hm(s)+'–'+hm(en)+' · '+fmt(en-s)});
+document.addEventListener('mouseup',()=>{if(!sel)return;const s=sel;sel=null;if(s.el)s.el.remove();
+ if(!s.moved){newEv(s.d,hm(Math.min(Math.round((s.a*60+s.y0/HH*60)/30)*30,1380)));return}
+ const st=Math.min(mAt(s,Math.min(s.y0,s.y1)),1425),en=Math.max(mAt(s,Math.max(s.y0,s.y1)),st+15);
+ newEv(s.d,hm(st));medit.m=en-st;render()});
 
 /* ---------- Plan: stały plan ---------- */
-function serRow(s){const t=findT(s.top);
+function serRow(s){const tn=subN(s);
  return`<div class="card srow2 ${s.on===false?'off':''}" style="--sc:${COL[s.subj]}"><div><b>${s.dows.length==7?'Codziennie':s.dows.map(i=>WD[i]).join(', ')}</b> · ${s.t}–${hm(t2m(s.t)+s.m)} <span class="bd">${KL[s.kind]}</span>
- <div>${ttl(s)}${t?' · '+esc(t.n):''} <span class="mu">${s.n?esc(s.n)+' · ':''}od ${s.from}${s.to?' do '+s.to:''}${s.on===false?' · wstrzymana':''}</span></div></div>
+ <div>${ttl(s)}${tn?' · '+esc(tn):''} <span class="mu">${s.n?esc(s.n)+' · ':''}od ${s.from}${s.to?' do '+s.to:''}${s.on===false?' · wstrzymana':''}</span></div></div>
  <div class="f"><button onclick="serToggle('${s.id}')">${s.on===false?'Wznów':'Wstrzymaj'}</button><button onclick="serEdit('${s.id}')">Edytuj</button>${s.kind=='read'?'':`<button onclick="serDel('${s.id}')">Usuń</button>`}</div></div>`}
 function planSeries(){const L=[...SER()].sort((a,b)=>(a.kind=='read'?-1:0)-(b.kind=='read'?-1:0)||a.dows[0]-b.dows[0]||(a.t<b.t?-1:1));
- return`<div class="f" style="margin-bottom:12px"><button class="pr" onclick="serNew('study')">+ Stały blok nauki</button><button onclick="serNew('tutor')">+ Stałe korepetycje</button>${SER().some(s=>s.id=='rd')?'':'<button onclick="rdReset()">+ Lektura</button>'}</div>
+ return`<div class="f" style="margin-bottom:12px"><button class="pr" onclick="serNew('study')">+ Stały blok nauki</button><button onclick="serNew('tutor')">+ Stałe korepetycje</button><button onclick="serNew('read')">+ Stała lektura</button></div>
  ${L.map(serRow).join('')||'<div class="card mu">Brak stałych bloków.</div>'}
  <div class="mu">Edycja serii zmienia wszystkie wystąpienia. Pojedyncze wystąpienie zmienisz lub usuniesz w kalendarzu — seria pozostanie nietknięta.</div>`}
-function serNew(kind){medit={sm:1,id:null,kind,subj:'bio',top:'',n:'',t:'16:00',m:60,dows:[dowOf(today())],from:today(),to:''};render()}
+function serNew(kind){medit={sm:1,id:null,kind,subj:'bio',top:'',n:'',t:kind=='read'?'20:00':'16:00',m:kind=='read'?30:60,dows:[dowOf(today())],from:today(),to:''};render()}
 function serEdit(id){const s=SER().find(x=>x.id==id);medit={sm:1,id,kind:s.kind,subj:s.subj,top:s.top||'',n:s.n||'',t:s.t,m:s.m,dows:[...s.dows],from:s.from,to:s.to||''};render()}
 function serToggle(id){const s=SER().find(x=>x.id==id);s.on=s.on===false;save();render()}
 function serDel(id){if(!confirm('Usunąć całą serię (wszystkie wystąpienia i zmienione terminy)?'))return;S.series=SER().filter(x=>x.id!=id);S.plan=PL().filter(b=>b.sid!=id);save();render()}
@@ -154,36 +168,40 @@ function openDm(key,d){mdet={key,d};render()}
 function newEv(d,t,kind){medit={sm:0,key:null,src:null,sid:null,od:null,kind:kind||'study',subj:'bio',top:'',n:'',d:d||today(),t:t||'16:00',m:60,rep:0,rto:''};mdet=null;render()}
 function editEv(){const e=evOf(mdet.key,mdet.d);if(!e)return;mdet=null;medit={sm:0,key:e.key,src:e.src,sid:e.sid,od:e.od,id:e.id,kind:e.kind,subj:e.subj,top:e.top,n:e.n,d:e.d,t:e.t,m:e.m};render()}
 function dmHtml(){const e=evOf(mdet.key,mdet.d);if(!e){mdet=null;return''}
- const t=findT(e.top),ss=S.sessions.filter(s=>s.bk==e.key),run=S.run&&S.run.key==e.key,dn=ss.reduce((a,s)=>a+s.m,0);
+ const t=findT(e.top),bk=e.kind=='read'?bookOf(e.top):null,ss=S.sessions.filter(s=>s.bk==e.key),run=S.run&&S.run.key==e.key,dn=ss.reduce((a,s)=>a+s.m,0);
  return sheet(`<div class="mh" style="--sc:${COL[e.subj]}"><span class="bd">${KL[e.kind]}</span><h2>${ttl(e)}</h2><div class="mu">${dlab(e.d)} · ${e.t}–${hm(t2m(e.t)+e.m)} · ${fmt(e.m)}</div></div>
- ${t?`<div class="kv"><span>Temat</span><b>${esc(t.n)}</b><span class="mu">${MS[t.st]}</span></div>`:''}${e.n?`<div class="kv"><span>Notatka</span><b>${esc(e.n)}</b></div>`:''}
+ ${t?`<div class="kv"><span>Temat</span><b>${esc(t.n)}</b><span class="mu">${MS[t.st]}</span></div>`:''}${bk?`<div class="kv"><span>Lektura</span><b>${esc(bookLabel(bk))}</b><span class="mu">${LST[bk.st].toLowerCase()}</span></div>`:''}${e.n?`<div class="kv"><span>Notatka</span><b>${esc(e.n)}</b></div>`:''}
  ${e.sid?'<div class="mu">Wydarzenie z serii powtarzalnej</div>':''}${dn?`<div class="kv"><span>Zrobione</span><b>${fmt(dn)}</b><span class="mu">${ss.length} ${ss.length==1?'sesja':'sesje'}</span></div>`:''}
  <div class="f" style="margin-top:16px">${e.kind=='tutor'?'':run?'<button class="pr" onclick="mdet=null;askStop()">■ Zakończ sesję</button>':`<button class="pr" onclick="startEv('${e.key}','${e.d}')">▶ Rozpocznij sesję</button>`}
- ${e.kind=='read'?`<button onclick="markDone('${e.key}','${e.d}');mdet=null;render()">${dn?'↺ Cofnij wykonanie':'✓ Wykonana'}</button>`:''}<button onclick="editEv()">Edytuj</button>
+ ${e.kind=='read'?`<button onclick="markDone('${e.key}','${e.d}');mdet=null;render()">${dn?'↺ Cofnij wykonanie':'✓ Wykonana'}</button>`:''}${bk?`<button onclick="setBook('${bk.id}',${bk.st==2?1:2})">${bk.st==2?'↺ Nie przeczytana':'✓ Przeczytana'}</button>`:''}<button onclick="editEv()">Edytuj</button>
  ${e.kind=='read'?'':`<button onclick="mdet=null;openS('${e.subj}')">Otwórz przedmiot</button>`}</div>`)}
-function efHtml(){const f=medit,rd=f.kind=='read',ser=!f.sm&&(f.src=='ser'||f.sid);
+function bookOpts(sel){const all=allBooks(),o=b=>`<option value="${b.id}" ${b.id==sel?'selected':''}>${esc(bookLabel(b))}</option>`;
+ const cz=all.filter(b=>b.st==1),td=all.filter(b=>b.st==0),dn=all.filter(b=>b.st==2&&b.id==sel);
+ return'<option value="">— bez wybranej lektury —</option>'+(cz.length?`<optgroup label="Czytam">${cz.map(o).join('')}</optgroup>`:'')+`<optgroup label="Do przeczytania">${td.map(o).join('')}</optgroup>`+dn.map(o).join('')}
+function efHtml(){const f=medit,rd=f.kind=='read',isRd=f.sm&&f.id=='rd',ser=!f.sm&&(f.src=='ser'||f.sid),canRep=!f.sm&&(!f.key||(f.src=='blk'&&!f.sid));
  const so=SUBJ.map(x=>`<option value="${x[0]}" ${x[0]==f.subj?'selected':''}>${x[1]}</option>`).join('');
  const to='<option value="">— bez tematu —</option>'+(S.syl[f.subj]||[]).map(d=>`<optgroup label="${esc(d.n)}">${d.t.map(t=>`<option value="${t.id}" ${t.id==f.top?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
- const kind=rd?'':`<div class="seg2" style="margin-bottom:12px"><button class="${f.kind=='study'?'on':''}" onclick="medit.kind='study';render()">Nauka</button><button class="${f.kind=='tutor'?'on':''}" onclick="medit.kind='tutor';render()">Korepetycje</button></div>`;
+ const kind=isRd?'':`<div class="seg2" style="margin-bottom:12px">${[['study','Nauka'],['tutor','Korepetycje'],['read','Lektura']].map(([k,n])=>`<button class="${f.kind==k?'on':''}" onclick="medit.kind='${k}';medit.top='';render()">${n}</button>`).join('')}</div>`;
+ const what=rd?(isRd?'':`<div class="f" style="margin-bottom:10px"><label style="flex:1;min-width:220px">Lektura (opcjonalnie — lista jest w Przedmioty → Język polski)<select onchange="medit.top=this.value">${bookOpts(f.top)}</select></label></div>`)
+  :`<div class="f" style="margin-bottom:10px"><label>Przedmiot<select onchange="medit.subj=this.value;medit.top='';render()">${so}</select></label><label style="flex:1;min-width:160px">Temat (opcjonalnie)<select onchange="medit.top=this.value">${to}</select></label></div>`;
  const when=f.sm?`<div class="chips" style="margin-bottom:10px">${WD.map((n,i)=>`<button class="${f.dows.includes(i)?'on':''}" onclick="efDow(${i})">${n}</button>`).join('')}</div>
   <div class="f"><label>Start<input type="time" value="${f.t}" onchange="medit.t=this.value"></label><label>Czas<input type="text" size="7" value="${fmt(f.m)}" onchange="medit.m=pdur(this.value)||medit.m"></label>
   <label>Od<input type="date" value="${f.from}" onchange="medit.from=this.value"></label><label>Do (opcj.)<input type="date" value="${f.to||''}" onchange="medit.to=this.value"></label></div>`
   :`<div class="f"><label>Dzień<input type="date" value="${f.d}" onchange="medit.d=this.value"></label><label>Start<input type="time" value="${f.t}" onchange="medit.t=this.value"></label><label>Czas<input type="text" size="7" value="${fmt(f.m)}" onchange="medit.m=pdur(this.value)||medit.m"></label></div>`;
- const rep=!f.sm&&!f.key?`<label class="chk"><input type="checkbox" ${f.rep?'checked':''} onchange="medit.rep=this.checked;render()"> Powtarzaj co tydzień${f.rep?` (${DAYS[dowOf(f.d)]})`:''}</label>${f.rep?`<div class="f" style="margin-top:6px"><label>Do (opcjonalnie)<input type="date" value="${f.rto||''}" onchange="medit.rto=this.value"></label></div>`:''}`:'';
- const btn=f.sm?`<button class="pr" onclick="efSave('all')">Zapisz serię</button>${f.id&&f.kind!='read'?'<button onclick="efDel()">Usuń serię</button>':''}`
+ const rep=canRep?`<label class="chk"><input type="checkbox" ${f.rep?'checked':''} onchange="medit.rep=this.checked;render()"> Powtarzaj co tydzień${f.rep?` (${DAYS[dowOf(f.d)]})`:''}</label>${f.rep?`<div class="f" style="margin-top:6px"><label>Do (opcjonalnie)<input type="date" value="${f.rto||''}" onchange="medit.rto=this.value"></label></div>${f.key?'<div class="mu" style="margin-top:4px">Ten blok stanie się serią, zaczynając od tego dnia.</div>':''}`:''}`:'';
+ const btn=f.sm?`<button class="pr" onclick="efSave('all')">Zapisz serię</button>${f.id&&f.id!='rd'?'<button onclick="efDel()">Usuń serię</button>':''}`
   :ser?`<button class="pr" onclick="efSave('one')">Tylko to wystąpienie</button><button onclick="efSave('all')">Cała seria</button>`:`<button class="pr" onclick="efSave('one')">Zapisz</button>`;
  const del=!f.sm&&f.key?(ser?`<div class="mu" style="margin-top:14px">Usuń:</div><div class="f"><button onclick="efDel('one')">tylko to</button><button onclick="efDel('next')">to i następne</button><button onclick="efDel('all')">całą serię</button></div>`:`<div class="f" style="margin-top:14px"><button onclick="efDel('one')">Usuń blok</button></div>`):'';
- return sheet(`<h2>${f.sm?(f.id?'Edytuj serię':'Nowy stały blok'):f.key?'Edytuj blok':'Nowy blok'}</h2>${kind}
- ${rd?'':`<div class="f" style="margin-bottom:10px"><label>Przedmiot<select onchange="medit.subj=this.value;medit.top='';render()">${so}</select></label><label style="flex:1;min-width:160px">Temat (opcjonalnie)<select onchange="medit.top=this.value">${to}</select></label></div>`}
- ${when}<div class="f" style="margin-top:10px"><label style="flex:1">Notatka<input type="text" value="${esc(f.n)}" onchange="medit.n=this.value"></label></div>
+ return sheet(`<h2>${f.sm?(f.id?'Edytuj serię':'Nowy stały blok'):f.key?'Edytuj blok':'Nowy blok'}</h2>${kind}${what}${when}<div class="f" style="margin-top:10px"><label style="flex:1">Notatka<input type="text" value="${esc(f.n)}" onchange="medit.n=this.value"></label></div>
  <div style="margin-top:10px">${rep}</div><div class="f" style="margin-top:16px">${btn}<button onclick="closeM()">Anuluj</button></div>${del}`)}
 const efDow=i=>{const a=medit.dows;medit.dows=a.includes(i)?a.filter(x=>x!=i):[...a,i].sort();render()};
-function efFields(){const f=medit,r=f.kind=='read';return{kind:f.kind,subj:r?'lek':f.subj,top:r?'':f.top,n:f.n||'',t:f.t,m:f.m}}
+function efFields(){const f=medit,r=f.kind=='read';return{kind:f.kind,subj:r?'lek':f.subj,top:f.top||'',n:f.n||'',t:f.t,m:f.m}}
 function efSave(scope){const f=medit;
  if(!f.t||!f.m||f.m<=0||(f.sm?!f.from||!f.dows.length:!f.d)){toast(f.sm&&!f.dows.length?'Wybierz dni tygodnia':'Uzupełnij dzień, godzinę i czas');return}
  const o=efFields();
  if(f.sm){if(f.id)Object.assign(SER().find(x=>x.id==f.id),o,{dows:f.dows,from:f.from,to:f.to||''});else SER().push({id:'sr'+Date.now(),...o,dows:f.dows,from:f.from,to:f.to||'',skip:[],on:true})}
  else if(!f.key){if(f.rep)SER().push({id:'sr'+Date.now(),...o,dows:[dowOf(f.d)],from:f.d,to:f.rto||'',skip:[],on:true});else PL().push({id:'b'+Date.now(),...o,d:f.d})}
+ else if(f.src=='blk'&&!f.sid&&f.rep){const id='sr'+Date.now();S.plan=PL().filter(b=>b.id!=f.id);SER().push({id,...o,dows:[dowOf(f.d)],from:f.d,to:f.rto||'',skip:[],on:true});S.sessions.forEach(s=>{if(s.bk==f.id)s.bk=id+'@'+f.d})}
  else if(scope=='all'&&f.sid){const s=SER().find(x=>x.id==f.sid);if(s){Object.assign(s,o);if(f.od&&dowOf(f.d)!=dowOf(f.od))s.dows=[...new Set(s.dows.map(x=>x==dowOf(f.od)?dowOf(f.d):x))]}}
  else if(f.src=='blk')Object.assign(PL().find(b=>b.id==f.id),o,{d:f.d});
  else PL().push({id:'b'+Date.now(),sid:f.sid,od:f.od,...o,d:f.d});
@@ -196,13 +214,13 @@ function efDel(scope){const f=medit;if(!confirm('Na pewno usunąć?'))return;
  else if(scope=='next'){if(ser){if(f.od<=ser.from){S.series=SER().filter(x=>x!=ser);rmOv(ser.id)}else{ser.to=addD(f.od,-1);rmOv(ser.id,f.od)}}}
  else{S.series=SER().filter(x=>x.id!=f.sid);rmOv(f.sid)}
  medit=null;save();render();toast('Usunięto')}
-function smHtml(){const r=S.run,t=findT(r.top);
- return sheet(`<h2>Zakończ sesję</h2><div class="mh" style="--sc:${COL[r.subj]}"><b>${r.kind=='read'?'Lektura':NAME[r.subj]}</b><div class="mu">${t?esc(t.n)+' · ':''}od ${hm(new Date(r.t0).getHours()*60+new Date(r.t0).getMinutes())}, minęło ${fmt(mstop.m)}</div></div>
+function smHtml(){const r=S.run,tn=subN(r);
+ return sheet(`<h2>Zakończ sesję</h2><div class="mh" style="--sc:${COL[r.subj]}"><b>${ttl(r)}</b><div class="mu">${tn?esc(tn)+' · ':''}od ${hm(new Date(r.t0).getHours()*60+new Date(r.t0).getMinutes())}, minęło ${fmt(mstop.m)}</div></div>
  <div class="f" style="margin-top:12px"><label>Zapisany czas (popraw, jeśli licznik działał za długo)<input type="text" id="sm_m" size="10" value="${fmt(mstop.m)}"></label></div>
  <div class="f" style="margin-top:16px"><button class="pr" onclick="stopSave()">Zapisz sesję</button><button onclick="mstop=null;render()">Wróć do sesji</button><button onclick="cancelRun()">Odrzuć</button></div>`)}
 const modals=()=>mstop&&S.run?smHtml():medit?efHtml():mdet?dmHtml():'';
-function runBar(){if(!S.run)return'';const r=S.run,t=findT(r.top);
- return`<div class="run" style="--sc:${COL[r.subj]}"><span class="pulse"></span><div style="flex:1;min-width:0"><b>${r.kind=='read'?'Lektura':NAME[r.subj]}</b><span class="mu">${t?' · '+esc(t.n):''}</span></div><b id="runt">${clock()}</b><button class="pr" onclick="askStop()">■ Zakończ</button></div>`}
+function runBar(){if(!S.run)return'';const r=S.run,tn=subN(r);
+ return`<div class="run" style="--sc:${COL[r.subj]}"><span class="pulse"></span><div style="flex:1;min-width:0"><b>${ttl(r)}</b><span class="mu">${tn?' · '+esc(tn):''}</span></div><b id="runt">${clock()}</b><button class="pr" onclick="askStop()">■ Zakończ</button></div>`}
 
 setInterval(()=>{if(S.run){const e=document.getElementById('runt');if(e)e.textContent=clock()}},1000);
 setInterval(()=>{const a=document.activeElement;if(tab=='dash'&&!medit&&!mdet&&!mstop&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()},60000);

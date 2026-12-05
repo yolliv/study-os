@@ -1,7 +1,8 @@
 -- =====================================================================
 -- Study OS — schemat Supabase (wersja 1)
 -- Wklej całość w: Supabase → SQL Editor → New query → Run.
--- Skrypt można uruchomić ponownie bez szkody (nie kasuje danych).
+-- Skrypt można uruchomić ponownie bez szkody (nie kasuje danych) — także po aktualizacji aplikacji,
+-- gdy dochodzą nowe tabele (wersja 4: study_books = lektury).
 --
 -- Model: każda tabela ma ten sam układ — jeden rekord = jeden wiersz:
 --   user_id    właściciel (z konta Supabase Auth)
@@ -34,7 +35,7 @@ do $$
 declare t text; tn text;
 begin
   foreach t in array array['sessions','plan_blocks','series','exams','goal_sets',
-                           'temp_goals','weekly_goals','quiz_results','sections','topics','settings']
+                           'temp_goals','weekly_goals','quiz_results','sections','topics','settings','books']
   loop
     tn := 'study_' || t;
 

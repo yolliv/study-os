@@ -1,8 +1,8 @@
-:root{--bg:#14151a;--card:#1d1e25;--line:#2d2f39;--tx:#f2f2f6;--mu:#9b9eae;--ac:#5b7cff;--ok:#e9eaf0;--wn:#e0566f;
---c-bio:#3fb37f;--c-mat:#5b8cff;--c-pol:#f0794f;--c-ang:#a974f0;--c-che:#1fbfcb;--c-fiz:#e8b020;--c-his:#ec5f9f;--c-lek:#8b93a7;
+:root{--bg:#232427;--card:#2c2d31;--line:#3b3c41;--tx:#e4e4e6;--mu:#9a9ba2;--ac:#6a7fb0;--ok:#d2d3d8;--wn:#c4707d;
+--c-bio:#6aab8c;--c-mat:#7792c9;--c-pol:#c98a6e;--c-ang:#9f8cc4;--c-che:#62a7ad;--c-fiz:#c4a65e;--c-his:#bf86a6;--c-lek:#9298a6;
 color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme=light]{--bg:#f4f5f8;--card:#fff;--line:#e0e2ea;--tx:#1b1c22;--mu:#6a6d7c;--ac:#3557d6;--ok:#2b2f3a;--wn:#c0304a;
---c-bio:#1f9d63;--c-mat:#3b6ff0;--c-pol:#e0602f;--c-ang:#8a4fd8;--c-che:#0a9fab;--c-fiz:#c98f00;--c-his:#d63f84;--c-lek:#6d768c;color-scheme:light}
+:root[data-theme=light]{--bg:#e8e9eb;--card:#f4f4f5;--line:#d5d6d9;--tx:#26272b;--mu:#6c6d74;--ac:#5d72a6;--ok:#2b2f3a;--wn:#b25562;
+--c-bio:#4f8f71;--c-mat:#5c78b0;--c-pol:#b06f53;--c-ang:#8572ab;--c-che:#4a8d93;--c-fiz:#a98a3e;--c-his:#a66b8b;--c-lek:#7a8090;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
 #app{max-width:1100px;margin:0 auto;padding:16px 16px 40px}
 h1{margin:0;font-size:26px;letter-spacing:-.4px;font-weight:650}h2{margin:0 0 6px;font-size:20px;letter-spacing:-.2px}h3{margin:0 0 10px;font-size:15px}h3.sh{margin:22px 2px 10px}
@@ -92,9 +92,20 @@ table.sum{min-width:540px}table.sum td,table.sum th{white-space:nowrap}table.sum
 }
 
 /* synchronizacja i logowanie */
-.sy{font-size:12px;color:var(--mu);white-space:nowrap}.sy-ok{color:#3fb37f}.sy-sync{color:var(--ac)}.sy-off{color:#e8b020}.sy-err{color:var(--wn)}
+.sy{font-size:12px;color:var(--mu);white-space:nowrap}.sy-ok{color:var(--c-bio)}.sy-sync{color:var(--ac)}.sy-off{color:var(--c-fiz)}.sy-err{color:var(--wn)}
 .aov{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:80;padding:16px;overflow:auto}
 .abox{width:100%;max-width:400px;margin:0}.aform{display:flex;flex-direction:column;gap:12px}.aform label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:4px}
 .aform input{font-size:16px}.alinks{display:flex;justify-content:space-between;margin-top:14px;font-size:13px}.alinks a{color:var(--ac);cursor:pointer}
 @media(max-width:760px){.top .sy{font-size:11px}}
 .abox a{color:var(--ac);cursor:pointer;text-decoration:underline}
+
+/* zaznaczanie godzin w kalendarzu */
+.gsel{position:absolute;left:2px;right:2px;border-radius:8px;background:color-mix(in srgb,var(--ac) 35%,transparent);border:1px solid var(--ac);font-size:11.5px;padding:3px 6px;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
+/* lektury (strona Język polski) */
+.polgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.lek{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;margin:0}
+.lg{border-top:1px solid var(--line);padding:6px 0}.lg>summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:4px 0;list-style:none}.lg>summary::-webkit-details-marker{display:none}
+.lk{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.lks{width:28px;height:28px;padding:0;border-radius:50%;line-height:1;color:var(--mu)}.lk.st1 .lks{background:var(--ac);border-color:var(--ac);color:#fff}.lk.st2 .lks{background:var(--c-bio);border-color:var(--c-bio);color:#fff}
+.lk.st2 .lkt b{text-decoration:line-through;text-decoration-color:var(--mu);opacity:.7}.lk .f button{padding:3px 9px}
+@media(max-width:1000px){.polgrid{grid-template-columns:1fr}.lek{position:static;max-height:none}}

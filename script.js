@@ -82,7 +82,7 @@ function sessions(){const e=ed&&S.sessions.find(s=>s.id==ed),v=e||{s:today()+'T1
  const all=[...S.sessions].sort((a,b)=>a.s<b.s?1:-1),by={};
  all.slice(0,sesN).forEach(s=>(by[s.s.slice(0,10)]=by[s.s.slice(0,10)]||[]).push(s));
  const hist=Object.entries(by).map(([d,ss])=>`<div class="dayh"><b>${dlab(d)}</b><span class="mu">${fmt(ss.filter(s=>s.subj!='lek').reduce((a,s)=>a+s.m,0))}</span></div>`
-  +ss.map(s=>`<div class="srow" style="--sc:${COL[s.subj]}"><span class="mu">${s.s.slice(11)}</span><span><b>${NAME[s.subj]}</b>${findT(s.top)?' <span class="mu">· '+esc(findT(s.top).n)+'</span>':''}</span><span>${fmt(s.m)}</span><span class="mu">${src(s)}</span>
+  +ss.map(s=>`<div class="srow" style="--sc:${COL[s.subj]}"><span class="mu">${s.s.slice(11)}</span><span><b>${NAME[s.subj]}</b>${topN(s)?' <span class="mu">· '+esc(topN(s))+'</span>':''}</span><span>${fmt(s.m)}</span><span class="mu">${src(s)}</span>
   <span class="f"><button onclick="ed='${s.id}';render();scrollTo(0,0)">Edytuj</button><button onclick="del('${s.id}')">Usuń</button></span></div>`).join('')).join('');
  let imp='';if(pending){const tags=[...new Set(pending.rows.map(r=>r.t))];
   imp=`<div class="mu" style="margin:10px 0">Wykryto ${pending.rows.length} sesji. Przypisz tagi Forest do przedmiotów:</div>`+tags.map((t,i)=>{const cur=S.tagMap[t.toLowerCase()]||guess(t);
