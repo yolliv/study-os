@@ -1,3 +1,4 @@
+/* Study OS — script.js (wersja 5: + edytor kolorów w menu ⋯) */
 const KEY='studyos.v1',$=s=>document.querySelector(s);
 const SUBJ=[['bio','Biologia',300,'biologia'],['mat','Matematyka',200,'matematyka'],['pol','Język polski',240,'polski'],['ang','Język angielski',210,'angielski'],['che','Chemia',120,'chemia'],['fiz','Fizyka',90,'fizyka'],['his','Hiszpański',0,'hiszpański']];
 const NAME=Object.fromEntries(SUBJ.map(x=>[x[0],x[1]]));NAME.lek='Lektury';
@@ -335,11 +336,44 @@ function topicV(){const t=findT(ct),D=t&&OPR[t.q];if(!D)return'<div class="card"
  <div class="mu">Zasady statusu: wynik poniżej 60% ustawia „Wymaga powtórki”. Status „Opanowany” wymaga dwóch wyników co najmniej 85% w testach z zadaniami na zastosowanie, z różnych dni.${hist?'<br>Ostatnie wyniki: '+hist:''}</div>`}
 let sf='all';
 const fl=t=>sf=='all'||(sf=='0'?t.st==0:sf=='1'?t.st>=1&&t.st<=3:t.st==4);
+/* ---------- kolory użytkownika (menu ⋯ → Kolory…) ----------
+   Zapis: S.colors = {dark:{bg:'#rrggbb',…}, light:{…}} — osobno dla motywu ciemnego i jasnego; synchronizuje się z resztą danych. */
+const COLV=[['bg','Tło','--bg'],['card','Karty i panele','--card'],['line','Linie i ramki','--line'],['tx','Tekst','--tx'],['mu','Tekst pomocniczy','--mu'],['ac','Akcent (przyciski, aktywne elementy)','--ac']];
+const COLS=[...SUBJ.map(x=>[x[0],x[1],'--c-'+x[0]]),['lek','Lektury','--c-lek']];
+const hexOk=v=>{v=String(v||'').trim().replace(/^#?/,'#');if(!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v))return null;return(v.length==4?'#'+[...v.slice(1)].map(c=>c+c).join(''):v).toLowerCase()};
+const colCur=()=>((S.colors||{})[S.theme])||{};
+function applyColors(){const r=document.documentElement.style,o=colCur();[...COLV,...COLS].forEach(c=>{r.removeProperty(c[2]);const v=hexOk(o[c[0]]);if(v)r.setProperty(c[2],v)})}
+function colDefaults(){const r=document.documentElement.style,all=[...COLV,...COLS],keep={},d={};
+ all.forEach(c=>{keep[c[2]]=r.getPropertyValue(c[2]);r.removeProperty(c[2])});const cs=getComputedStyle(document.documentElement);
+ all.forEach(c=>d[c[0]]=hexOk(cs.getPropertyValue(c[2]))||'#000000');all.forEach(c=>{if(keep[c[2]])r.setProperty(c[2],keep[c[2]])});return d}
+const colLum=h=>{const f=i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(1)+.7152*f(3)+.0722*f(5)};
+function colWarn(){const el=document.getElementById('colwarn');if(!el)return;const d=colDefaults(),o=colCur(),g=k=>hexOk(o[k])||d[k];
+ const a=colLum(g('tx')),b=colLum(g('bg')),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+ el.textContent=ratio<3?`Uwaga: tekst na tym tle może być słabo widoczny (kontrast ${ratio.toFixed(1)}:1).`:''}
+function colSet(key,v){S.colors=S.colors||{};S.colors[S.theme]=S.colors[S.theme]||{};S.colors[S.theme][key]=v;applyColors();colWarn()}
+function colLive(key,val,el){const v=hexOk(val);if(!v)return;colSet(key,v);const row=el.parentNode;row.querySelector('input[type=color]').value=v;if(el.type=='color')row.querySelector('input[type=text]').value=v}
+function colTxt(key,el){const v=hexOk(el.value);if(!v){toast('Nieprawidłowy kolor — wpisz np. #3a3b40');el.value=el.parentNode.querySelector('input[type=color]').value;return}
+ el.value=v;colSet(key,v);el.parentNode.querySelector('input[type=color]').value=v;save()}
+const colCommit=()=>save();
+function colReset(){if(!confirm('Przywrócić domyślne kolory dla motywu '+(S.theme=='dark'?'ciemnego':'jasnego')+'?'))return;if(S.colors)delete S.colors[S.theme];applyColors();save();colorsPanel()}
+function colClose(){const p=document.getElementById('colpanel');if(p)p.remove()}
+function colorsPanel(){colClose();const m=document.querySelector('.menu');if(m)m.removeAttribute('open');const def=colDefaults(),cur=colCur();
+ const row=c=>{const v=hexOk(cur[c[0]])||def[c[0]];
+  return`<div style="display:flex;align-items:center;gap:10px;padding:5px 0"><input type="color" value="${v}" style="width:42px;height:32px;padding:2px;flex:none" oninput="colLive('${c[0]}',this.value,this)" onchange="colCommit()">
+  <input type="text" value="${v}" maxlength="7" spellcheck="false" style="width:94px;font-family:monospace" oninput="colLive('${c[0]}',this.value,this)" onchange="colTxt('${c[0]}',this)">
+  <span style="flex:1;min-width:0">${esc(c[1])}</span><small class="mu" title="kolor domyślny">${def[c[0]]}</small></div>`};
+ const p=document.createElement('div');p.id='colpanel';p.className='ov';p.setAttribute('onclick','if(event.target==this)colClose()');
+ p.innerHTML=`<div class="sheet"><h2>Kolory</h2><div class="mu" style="margin-bottom:10px">Motyw ${S.theme=='dark'?'ciemny':'jasny'} (drugi motyw ma osobne ustawienia). Wybierz próbnik albo wpisz kod HEX, np. <b>#3a3b40</b>. Zmiany działają od razu i zapisują się razem z danymi.</div>
+ <h3 style="margin:12px 0 4px">Interfejs</h3>${COLV.map(row).join('')}<h3 style="margin:16px 0 4px">Przedmioty (kolory w planie i na liście)</h3>${COLS.map(row).join('')}
+ <div id="colwarn" class="mu" style="margin-top:10px;min-height:18px;color:var(--wn)"></div>
+ <div class="f" style="margin-top:12px"><button onclick="colReset()">Przywróć domyślne</button><button class="pr" onclick="colClose()">Gotowe</button></div><button class="x" onclick="colClose()" aria-label="Zamknij">✕</button></div>`;
+ document.body.appendChild(p);colWarn()}
+document.addEventListener('keydown',e=>{if(e.key=='Escape')colClose()});
 const TABS=[['dash','Dzisiaj','◷'],['plan','Plan','▦'],['subj','Przedmioty','☰'],['sessions','Sesje','⟲']];
 const views={dash:()=>dash(),plan:()=>planV(),sessions:()=>sessions(),subj:()=>subjV(),topic:()=>topicV()};
 function go(t){tab=t;render();scrollTo(0,0)}
-function render(){document.documentElement.dataset.theme=S.theme;const act=tab=='topic'?'subj':tab;
+function render(){document.documentElement.dataset.theme=S.theme;applyColors();const act=tab=='topic'?'subj':tab;
  $('#app').innerHTML=`<header class="top"><b class="brand">Study OS</b>
  <nav class="tabs">${TABS.map(t=>`<button class="${act==t[0]?'on':''} ${t[0]=='sessions'?'minor':''}" onclick="go('${t[0]}')"><i>${t[2]}</i><span>${t[1]}</span></button>`).join('')}</nav><span class="sp"></span>${window.Sync?Sync.badge():''}
- <details class="menu"><summary>⋯</summary><div><button onclick="S.theme=S.theme=='dark'?'light':'dark';save();render()">Motyw: jasny / ciemny</button><button onclick="exportD()">Eksport kopii</button>
+ <details class="menu"><summary>⋯</summary><div><button onclick="S.theme=S.theme=='dark'?'light':'dark';save();render()">Motyw: jasny / ciemny</button><button onclick="colorsPanel()">Kolory…</button><button onclick="exportD()">Eksport kopii</button>
  <button onclick="document.getElementById('bk').click()">Import kopii</button>${window.Sync?Sync.menu():''}</div></details><input id="bk" type="file" accept=".json" hidden onchange="importD(this.files[0])"></header>`+runBar()+`<main>${views[tab]()}</main>`+modals()}
