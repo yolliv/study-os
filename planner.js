@@ -209,4 +209,6 @@ setInterval(()=>{const a=document.activeElement;if(tab=='dash'&&!medit&&!mdet&&!
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&(mdet||medit||mstop))closeM()});
 
 /* ---------- start ---------- */
-normP();ensure();freeze();save();render();
+function startApp(){normP();ensure();freeze();save();render()}
+/* awaryjnie: gdyby sync.js się nie załadował, aplikacja startuje lokalnie jak dotychczas */
+window.addEventListener('load',()=>{if(!window.Sync){window.Sync={mode:'local',badge:()=>'',menu:()=>''};S=legacyRaw()||seed();S.syl=S.syl||seedSyl();S.cur=S.cur||{};startApp()}});

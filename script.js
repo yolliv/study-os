@@ -20,8 +20,9 @@ function pdur(s){s=String(s).trim().replace(',','.');let m;
 function seed(){const g={};SUBJ.forEach(x=>g[x[0]]=x[2]);
  return{sets:[{id:'s1',name:'Standardowy',g}],active:'s1',weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',
  exams:[['fiz','2026-12-07'],['his','2027-01-29'],['pol','2027-02-15'],['bio','2027-02-17'],['mat','2027-03-18'],['ang','2027-03-29']].map(e=>({subj:e[0],date:e[1],prio:'normalny'}))}}
-let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}S=S||seed();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Nie można zapisać w przeglądarce — zrób eksport')}};
+const legacyRaw=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+let S=seed(); // właściwy stan ładuje start aplikacji (sync.js): z chmury po zalogowaniu albo z localStorage w trybie lokalnym
+const save=()=>{const y=window.Sync;if(!y||y.mode==='pending')return;if(y.mode==='sync'){y.changed();return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Nie można zapisać w przeglądarce — zrób eksport')}};
 const SYL={bio:`Chemia życia:Woda i sole mineralne|Węglowodany|Lipidy|Białka i enzymy|Kwasy nukleinowe
 Komórka:Budowa komórki prokariotycznej i eukariotycznej|Błony biologiczne i transport|Organella komórkowe|Cykl komórkowy, mitoza i mejoza
 Metabolizm:Fotosynteza|Oddychanie komórkowe i fermentacja|Replikacja, transkrypcja i translacja
@@ -151,7 +152,7 @@ function exams(){const dd=e=>Math.round((pd(e.date)-pd(today()))/864e5);
  <div class="f"><input type="date" value="${e.date}" onchange="S.exams[${i}].date=this.value;save();render()"><select onchange="S.exams[${i}].prio=this.value;save()">${['niski','normalny','wysoki'].map(p=>`<option ${p==e.prio?'selected':''}>${p}</option>`).join('')}</select></div></div>`).join('');
  return l+'<div class="mu">Egzamin nie kończy nauki przedmiotu. Cel egzaminacyjny ustawisz w zakładce Cele.</div>'}
 function exportD(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='study-os-backup-'+today()+'.json';a.click()}
-async function importD(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.run=null;S.rdInit=S.rdInit||0;normP();save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
+async function importD(f){if(!f)return;if(window.Sync&&Sync.mode==='sync'&&!confirm('Przywrócenie kopii zastąpi dane także w chmurze i na innych urządzeniach. Kontynuować?'))return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.run=null;S.rdInit=S.rdInit||0;normP();save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
 const MS=['Nie rozpoczęto','W trakcie nauki','Wymaga powtórki','W większości opanowany','Opanowany'],MW=[0,.3,.4,.75,1];
 const prog=a=>a.length?Math.round(a.reduce((x,t)=>x+MW[t.st],0)/a.length*100):0;
 const DZ={I:'Wymagania przekrojowe',II:'Mechanika',III:'Mechanika bryły sztywnej',IV:'Grawitacja i elementy astronomii',V:'Drgania',VI:'Termodynamika',VII:'Elektrostatyka',VIII:'Prąd elektryczny',IX:'Magnetyzm',X:'Fale i optyka',XI:'Fizyka atomowa',XII:'Elementy fizyki relatywistycznej i fizyka jądrowa'};
@@ -339,6 +340,6 @@ const views={dash:()=>dash(),plan:()=>planV(),sessions:()=>sessions(),subj:()=>s
 function go(t){tab=t;render();scrollTo(0,0)}
 function render(){document.documentElement.dataset.theme=S.theme;const act=tab=='topic'?'subj':tab;
  $('#app').innerHTML=`<header class="top"><b class="brand">Study OS</b>
- <nav class="tabs">${TABS.map(t=>`<button class="${act==t[0]?'on':''} ${t[0]=='sessions'?'minor':''}" onclick="go('${t[0]}')"><i>${t[2]}</i><span>${t[1]}</span></button>`).join('')}</nav><span class="sp"></span>
+ <nav class="tabs">${TABS.map(t=>`<button class="${act==t[0]?'on':''} ${t[0]=='sessions'?'minor':''}" onclick="go('${t[0]}')"><i>${t[2]}</i><span>${t[1]}</span></button>`).join('')}</nav><span class="sp"></span>${window.Sync?Sync.badge():''}
  <details class="menu"><summary>⋯</summary><div><button onclick="S.theme=S.theme=='dark'?'light':'dark';save();render()">Motyw: jasny / ciemny</button><button onclick="exportD()">Eksport kopii</button>
- <button onclick="document.getElementById('bk').click()">Import kopii</button></div></details><input id="bk" type="file" accept=".json" hidden onchange="importD(this.files[0])"></header>`+runBar()+`<main>${views[tab]()}</main>`+modals()}
+ <button onclick="document.getElementById('bk').click()">Import kopii</button>${window.Sync?Sync.menu():''}</div></details><input id="bk" type="file" accept=".json" hidden onchange="importD(this.files[0])"></header>`+runBar()+`<main>${views[tab]()}</main>`+modals()}
