@@ -45,10 +45,15 @@ function stopSave(){const m=pdur($('#sm_m').value);if(!m||m<=0){toast('Podaj cza
  if(r.top)o.top=r.top;if(r.key)o.bk=r.key;
  S.sessions.push(o);if(r.top){const t=findT(r.top);if(t)touch(t);const bk=bookOf(r.top);if(bk&&bk.st==0)setBook(bk.id,1,true)}
  S.run=null;mstop=null;save();render();toast('Sesja zapisana w archiwum')}
-function markDone(key,d){const e=evOf(key,d);if(!e)return;
- if(doneMin(key)){S.sessions=S.sessions.filter(s=>!(s.bk==key&&s.src=='plan'));toast('Cofnięto')}
- else{S.sessions.push({id:'p'+Date.now(),src:'plan',n:'',s:d+'T'+e.t,m:e.m,subj:e.subj,k:'read',t:NAME[e.subj],bk:key});toast('Oznaczono jako wykonaną')}
- save();render()}
+/* odznaczenie bloku jako zrobionego bez licznika (nauka i lektura); drugie kliknięcie cofa */
+const planDone=key=>S.sessions.some(s=>s.bk==key&&s.src=='plan');
+function markDone(key,d,m){const e=evOf(key,d);if(!e||e.kind=='tutor')return;
+ if(planDone(key)){S.sessions=S.sessions.filter(s=>!(s.bk==key&&s.src=='plan'));save();render();toast('Cofnięto zaznaczenie');return}
+ if(doneMin(key)){toast('Ten blok ma już zapisany czas (licznik lub Forest). Usuń sesję w zakładce Sesje, by to zmienić.');return}
+ const o={id:'p'+Date.now(),src:'plan',n:'',s:d+'T'+e.t,m:m>0?m:e.m,subj:e.subj,k:e.kind=='read'?'read':'study',t:NAME[e.subj],bk:key};
+ if(e.top)o.top=e.top;S.sessions.push(o);
+ if(e.top){const t=findT(e.top);if(t)touch(t);const bk=bookOf(e.top);if(bk&&bk.st==0)setBook(bk.id,1,true)}
+ save();render();toast('Zaznaczono jako zrobione')}
 
 /* ---------- dashboard „Dzisiaj" ---------- */
 function nowLine(now){return`<div class="nowline"><span>${hm(now)}</span></div>`}
@@ -59,7 +64,7 @@ function evCard(e,now,nxt){const s=t2m(e.t),end=s+e.m,td=e.d==today(),run=S.run&
  const act=[];
  if(e.kind!='tutor'){act.push(run?`<button class="pr" onclick="event.stopPropagation();askStop()">■ Zakończ</button>`:
    `<button class="${live&&!dn?'pr':''}" onclick="event.stopPropagation();startEv('${e.key}','${e.d}')">▶ ${e.kind=='read'?'Start':'Rozpocznij sesję'}</button>`);
-  if(e.kind=='read')act.push(`<button onclick="event.stopPropagation();markDone('${e.key}','${e.d}')">${dn?'↺ Cofnij':'✓ Wykonana'}</button>`)}
+  if(!run){if(planDone(e.key))act.push(`<button onclick="event.stopPropagation();markDone('${e.key}','${e.d}')">↺ Cofnij</button>`);else if(!dn)act.push(`<button onclick="event.stopPropagation();markDone('${e.key}','${e.d}')">✓ Zrobione</button>`)}}
  return`<div class="evrow"><div class="et"><b>${e.t}</b><span>${hm(end)}</span></div>
  <div class="ev k-${e.kind} ${cls}" style="--sc:${COL[e.subj]}" onclick="openDm('${e.key}','${e.d}')">
   <div class="row"><div><b class="evt">${ttl(e)}</b> <span class="bd">${KL[e.kind]}</span></div>${chip}</div>
@@ -93,7 +98,7 @@ function calGrid(ws){const days=[...Array(7)].map((_,i)=>addD(ws,i)),all=evs(ws,
  const colH=days.map((d,i)=>{const items=lanes(all.filter(e=>e.d==d).map(ev=>({ev,s:t2m(ev.t),e:Math.min(t2m(ev.t)+ev.m,1440)})));
   const tot=all.filter(e=>e.d==d&&e.kind!='read').reduce((x,e)=>x+e.m,0),xs=S.exams.filter(x=>x.date==d);
   const head=`<div class="dh ${d==td?'today':''}"><small>${WD[i]}</small><b>${pd(d).getDate()}</b>${xs.map(x=>`<span class="xchip">Egzamin: ${NAME[x.subj]}</span>`).join('')}<small>${tot?fmt(tot):''}</small></div>`;
-  const evh=items.map(({ev,s,e,c,n})=>`<div class="gev k-${ev.kind}" draggable="true" ondragstart="dragEv(event,'${ev.key}','${ev.d}')" onclick="event.stopPropagation();openDm('${ev.key}','${ev.d}')" style="--sc:${COL[ev.subj]};top:${(s-a*60)/60*HH}px;height:${Math.max((e-s)/60*HH-2,20)}px;left:calc(${c/n*100}% + 1px);width:calc(${100/n}% - 3px)"><b>${ev.t}</b> ${ttl(ev)}${subN(ev)?'<br><span>'+esc(subN(ev))+'</span>':''}</div>`).join('');
+  const evh=items.map(({ev,s,e,c,n})=>{const dn=doneMin(ev.key);return`<div class="gev k-${ev.kind}" draggable="true" ondragstart="dragEv(event,'${ev.key}','${ev.d}')" onclick="event.stopPropagation();openDm('${ev.key}','${ev.d}')" style="--sc:${COL[ev.subj]};top:${(s-a*60)/60*HH}px;height:${Math.max((e-s)/60*HH-2,20)}px;left:calc(${c/n*100}% + 1px);width:calc(${100/n}% - 3px);${ev.kind=='tutor'?'':'padding-right:22px;'}${dn?'opacity:.7;':''}"><b>${ev.t}</b> ${ttl(ev)}${subN(ev)?'<br><span>'+esc(subN(ev))+'</span>':''}${ev.kind=='tutor'?'':`<span onclick="event.stopPropagation();markDone('${ev.key}','${ev.d}')" title="${dn?(planDone(ev.key)?'Cofnij zaznaczenie':'Czas już zapisany'):'Zaznacz jako zrobione'}" style="pointer-events:auto;position:absolute;right:3px;top:3px;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--sc);${dn?'background:var(--sc);color:#fff;':''}font-size:11px;line-height:14px;text-align:center;cursor:pointer">${dn?'✓':''}</span>`}</div>`}).join('');
   const nl=d==td&&now>=a*60&&now<=b*60?`<div class="gnow" style="top:${(now-a*60)/60*HH}px"></div>`:'';
   return{head,body:`<div class="dcol" ondragover="event.preventDefault()" ondrop="dropEv(event,'${d}',${a})" onmousedown="selStart(event,'${d}',${a})" style="height:${(b-a)*HH}px">${evh}${nl}</div>`}});
  return`<div class="cal" style="--hh:${HH}px"><div class="dh"></div>${colH.map(c=>c.head).join('')}<div class="tcol" style="height:${(b-a)*HH}px">${hrs}</div>${colH.map(c=>c.body).join('')}</div>`}
@@ -173,7 +178,7 @@ function dmHtml(){const e=evOf(mdet.key,mdet.d);if(!e){mdet=null;return''}
  ${t?`<div class="kv"><span>Temat</span><b>${esc(t.n)}</b><span class="mu">${MS[t.st]}</span></div>`:''}${bk?`<div class="kv"><span>Lektura</span><b>${esc(bookLabel(bk))}</b><span class="mu">${LST[bk.st].toLowerCase()}</span></div>`:''}${e.n?`<div class="kv"><span>Notatka</span><b>${esc(e.n)}</b></div>`:''}
  ${e.sid?'<div class="mu">Wydarzenie z serii powtarzalnej</div>':''}${dn?`<div class="kv"><span>Zrobione</span><b>${fmt(dn)}</b><span class="mu">${ss.length} ${ss.length==1?'sesja':'sesje'}</span></div>`:''}
  <div class="f" style="margin-top:16px">${e.kind=='tutor'?'':run?'<button class="pr" onclick="mdet=null;askStop()">■ Zakończ sesję</button>':`<button class="pr" onclick="startEv('${e.key}','${e.d}')">▶ Rozpocznij sesję</button>`}
- ${e.kind=='read'?`<button onclick="markDone('${e.key}','${e.d}');mdet=null;render()">${dn?'↺ Cofnij wykonanie':'✓ Wykonana'}</button>`:''}${bk?`<button onclick="setBook('${bk.id}',${bk.st==2?1:2})">${bk.st==2?'↺ Nie przeczytana':'✓ Przeczytana'}</button>`:''}<button onclick="editEv()">Edytuj</button>
+ ${e.kind=='tutor'?'':planDone(e.key)?`<button onclick="markDone('${e.key}','${e.d}');mdet=null;render()">↺ Cofnij zaznaczenie</button>`:dn?'':`<span class="f" style="align-items:center"><label style="font-size:12px;color:var(--mu);flex-direction:row;gap:6px;align-items:center">Czas <input id="dm_m" type="text" size="6" value="${fmt(e.m)}"></label><button onclick="markDone('${e.key}','${e.d}',pdur($('#dm_m').value));mdet=null;render()">✓ Zrobione</button></span>`}${bk?`<button onclick="setBook('${bk.id}',${bk.st==2?1:2})">${bk.st==2?'↺ Nie przeczytana':'✓ Przeczytana'}</button>`:''}<button onclick="editEv()">Edytuj</button>
  ${e.kind=='read'?'':`<button onclick="mdet=null;openS('${e.subj}')">Otwórz przedmiot</button>`}</div>`)}
 function bookOpts(sel){const all=allBooks(),o=b=>`<option value="${b.id}" ${b.id==sel?'selected':''}>${esc(bookLabel(b))}</option>`;
  const cz=all.filter(b=>b.st==1),td=all.filter(b=>b.st==0),dn=all.filter(b=>b.st==2&&b.id==sel);

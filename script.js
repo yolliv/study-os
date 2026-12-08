@@ -96,7 +96,7 @@ function sessions(){const e=ed&&S.sessions.find(s=>s.id==ed),v=e||{s:today()+'T1
  <button class="pr" onclick="saveS()">${e?'Zapisz':'Dodaj'}</button>${e?'<button onclick="ed=null;render()">Anuluj</button>':''}</div></div>`;
  return`${e?form:''}<div class="card"><h3>Archiwum sesji</h3><div class="mu" style="margin-bottom:8px">Zakończone sesje: z licznika, z Forest i wpisane ręcznie. Sesję zaczniesz bezpośrednio na stronie „Dzisiaj”.</div>${hist||'<div class="mu">Brak sesji</div>'}
  ${all.length>sesN?`<button style="margin-top:10px" onclick="sesN+=40;render()">Pokaż starsze (${all.length-sesN})</button>`:''}</div>
- <div class="card"><h3>Import z Forest (CSV)</h3><div class="mu" style="margin-bottom:8px">Forest nie ma publicznego API — importuj plik CSV z historią. Ponowny import nie dubluje sesji, a sesje nakładające się na zapisane licznikiem są pomijane.</div>
+ <div class="card"><h3>Import z Forest (CSV)</h3><div class="mu" style="margin-bottom:8px">Forest nie ma publicznego API — importuj plik CSV z historią. Ponowny import nie dubluje sesji, a sesje nakładające się na zapisane licznikiem lub odznaczone w planie są pomijane.</div>
  <input type="file" accept=".csv,text/csv,text/plain" onchange="readCSV(this.files[0])">${imp}</div>
  ${e?'':form}`}
 function guess(t){const n=t.toLowerCase().trim();if(!n)return'skip';if(n.includes('lektur'))return'lek';const x=SUBJ.find(x=>n.includes(x[3])||x[3].includes(n));return x?x[0]:'skip'}
@@ -129,9 +129,9 @@ function doImport(){const tags=[...new Set(pending.rows.map(r=>r.t))];const map=
  tags.forEach((t,i)=>{map[t]=$('#m'+i).value;S.tagMap[t.toLowerCase()]=map[t]});
  const have=new Set(S.sessions.map(s=>s.h).filter(Boolean));let add=0,dup=0,ovl=0;
  pending.rows.forEach(r=>{const sub=map[r.t];if(sub=='skip')return;const h=r.s+'|'+r.m+'|'+r.t;if(have.has(h)){dup++;return}
-  {const a0=new Date(r.s),a1=new Date(+a0+r.m*6e4);if(S.sessions.some(s=>s.src=='timer'&&s.subj==sub&&new Date(s.s)<a1&&a0<new Date(+new Date(s.s)+s.m*6e4))){ovl++;return}}have.add(h);
+  {const a0=new Date(r.s),a1=new Date(+a0+r.m*6e4);if(S.sessions.some(s=>(s.src=='timer'||s.src=='plan')&&s.subj==sub&&new Date(s.s)<a1&&a0<new Date(+new Date(s.s)+s.m*6e4))){ovl++;return}}have.add(h);
   S.sessions.push({id:'f'+Date.now()+add,s:r.s,m:r.m,t:r.t,h,subj:sub,k:sub=='lek'?'read':'study',src:'forest',n:''});add++});
- pending=null;freeze();save();render();toast(`Dodano ${add}, duplikaty: ${dup}${ovl?', nakładające się na licznik: '+ovl:''}`)}
+ pending=null;freeze();save();render();toast(`Dodano ${add}, duplikaty: ${dup}${ovl?', nakładające się na sesje z licznika/planu: '+ovl:''}`)}
 function goalsV(){const ws=wsOf(today()),a=aset(),cur=goals(ws);
  const rows=SUBJ.map(x=>`<tr><td>${x[1]}</td><td><input type="text" size="7" value="${fmt(a.g[x[0]]||0)}" onchange="setG('${x[0]}',this.value,0)"></td>
  <td><input type="text" size="7" value="${fmt(cur[x[0]])}" onchange="setG('${x[0]}',this.value,1)"></td></tr>`).join('');
