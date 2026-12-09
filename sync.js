@@ -10,6 +10,7 @@ const T=k=>'study_'+k;
 const CK='studyos.v2.',LAST='studyos.v2.last',LINK=u=>'studyos.v2.linked.'+u;
 const SK=['sets','active','weeks','temp','sessions','tagMap','theme','exams','syl','cur','bak','tests','plan','series','books','notes'];
 const mk=()=>{const o={};KINDS.forEach(k=>o[k]={});return o};
+const fixKinds=o=>Object.assign(mk(),o||{}); // pamięć podręczna ze starszej wersji nie zna nowych rodzajów danych — uzupełniamy je pustymi
 const st={uid:null,email:null,sb:null,snap:mk(),loc:mk(),cursor:null,pv:false,busy:false,again:false,s:'pending',msg:'',fails:0,entering:false,recovery:false,q:[]};
 const nat=(a,b)=>{a=String(a);b=String(b);return a.length-b.length||(a<b?-1:a>b?1:0)};
 const byP=(a,b)=>((a._p??1e9)-(b._p??1e9))||nat(a.id,b.id);
@@ -65,14 +66,14 @@ function dedupeForest(R){const g={};Object.keys(R.sessions).forEach(id=>{const h
 const skeleton=()=>({sets:[],active:null,weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',exams:[],plan:[],tests:[],syl:{},cur:{},series:[],books:[],notes:[]});
 
 /* ---------- znaczniki czasu, różnice, kolejka ---------- */
-function stamp(R){const now=Date.now();
+function stamp(R){const now=Date.now();st.snap=fixKinds(st.snap);st.loc=fixKinds(st.loc);
  for(const k of KINDS){const L=st.loc[k],Sn=st.snap[k];
   for(const id in R[k]){const h=R[k][id].h,l=L[id],s=Sn[id];
    if(l&&!l.d&&l.h===h)continue;
    if(!l&&s&&!s.d&&s.h===h){L[id]={h,ua:s.ua};continue}
    L[id]={h,ua:Math.max(now,(s?s.ua:0)+1,(l?l.ua:0)+1)}}
   for(const id in L){if(!R[k][id]&&!L[id].d){if(Sn[id]&&!Sn[id].d)L[id]={d:1,ua:Math.max(now,Sn[id].ua+1,L[id].ua+1)};else delete L[id]}}}}
-function dirty(){const out=[];for(const k of KINDS)for(const id in st.loc[k]){const l=st.loc[k][id],s=st.snap[k][id];
+function dirty(){const out=[];st.snap=fixKinds(st.snap);st.loc=fixKinds(st.loc);for(const k of KINDS)for(const id in st.loc[k]){const l=st.loc[k][id],s=st.snap[k][id];
  if(l.d){if(s&&!s.d)out.push([k,id,l])}else if(!s||s.d||s.h!==l.h)out.push([k,id,l])}return out}
 const cacheSave=()=>{if(!st.uid)return true;try{localStorage.setItem(CK+st.uid,JSON.stringify({S,snap:st.snap,loc:st.loc,cursor:st.cursor,pv:st.pv}));return true}
  catch(e){setSt('err','Brak miejsca w pamięci przeglądarki — zrób eksport');return false}};
@@ -102,7 +103,7 @@ async function push(){const R=flat();stamp(R);cacheSave();const d=dirty();if(!d.
    const{error}=await st.sb.from(T(k)).upsert(body,{onConflict:'user_id,id'});if(error)throw error;
    part.forEach(([k,id,l])=>{st.snap[k][id]=l.d?{d:1,ua:l.ua}:{h:l.h,ua:l.ua}});cacheSave()}}}
 /* przyjmuje rekordy z chmury; starszy nigdy nie nadpisze nowszego (last-write-wins per rekord) */
-function applyRows(items){if(!items.length)return false;const R=flat();stamp(R);let ch=false;
+function applyRows(items){if(!items.length)return false;st.snap=fixKinds(st.snap);st.loc=fixKinds(st.loc);const R=flat();stamp(R);let ch=false;
  for(const{k,row}of items){const id=row.id,ua=Date.parse(row.updated_at),del=!!row.deleted,s=st.snap[k][id],l=st.loc[k][id];
   if(s&&s.ua===ua&&!!s.d===del)continue;if(s&&ua<s.ua)continue;
   const dirt=l&&(l.d?!(s&&s.d):(!s||s.d||s.h!==l.h));if(dirt&&l.ua>=ua)continue;
@@ -174,7 +175,7 @@ function askUI(i){return new Promise(res=>{Sync._res=res;const b=(k,t,pr)=>`<but
 async function enter(user,offline){if(st.uid===user.id||st.entering)return;st.entering=true;
  try{st.uid=user.id;st.email=user.email;
   const raw=localStorage.getItem(CK+st.uid);let c=null;try{c=raw&&JSON.parse(raw)}catch(e){}
-  if(c&&c.S){S=c.S;st.snap=c.snap||mk();st.loc=c.loc||mk();st.cursor=c.cursor||null;st.pv=!!c.pv;normalizeS()}
+  if(c&&c.S){S=c.S;st.snap=fixKinds(c.snap);st.loc=fixKinds(c.loc);st.cursor=c.cursor||null;st.pv=!!c.pv;normalizeS()}
   else{if(offline)throw new Error('Przy pierwszym logowaniu na tym urządzeniu potrzebne jest połączenie z internetem');await firstLoad()}
   localStorage.setItem(LAST,JSON.stringify({uid:st.uid,email:st.email}));
   ovOff();Sync.mode='sync';st.started=true;startApp();if(st.sb&&!offline)sub();syncNow()}
