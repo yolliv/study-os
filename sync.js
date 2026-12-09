@@ -5,10 +5,10 @@
 (function(){
 'use strict';
 const CFG=window.STUDYOS_CONFIG||{};
-const KINDS=['sessions','plan_blocks','series','exams','goal_sets','temp_goals','weekly_goals','quiz_results','sections','topics','settings','books'];
+const KINDS=['sessions','plan_blocks','series','exams','goal_sets','temp_goals','weekly_goals','quiz_results','sections','topics','settings','books','notes'];
 const T=k=>'study_'+k;
 const CK='studyos.v2.',LAST='studyos.v2.last',LINK=u=>'studyos.v2.linked.'+u;
-const SK=['sets','active','weeks','temp','sessions','tagMap','theme','exams','syl','cur','bak','tests','plan','series','books'];
+const SK=['sets','active','weeks','temp','sessions','tagMap','theme','exams','syl','cur','bak','tests','plan','series','books','notes'];
 const mk=()=>{const o={};KINDS.forEach(k=>o[k]={});return o};
 const st={uid:null,email:null,sb:null,snap:mk(),loc:mk(),cursor:null,pv:false,busy:false,again:false,s:'pending',msg:'',fails:0,entering:false,recovery:false,q:[]};
 const nat=(a,b)=>{a=String(a);b=String(b);return a.length-b.length||(a<b?-1:a>b?1:0)};
@@ -21,18 +21,18 @@ const hs=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s
 
 /* ---------- S <-> rekordy ---------- */
 function normalizeS(){S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.temp=S.temp||[];S.weeks=S.weeks||{};
- S.tagMap=S.tagMap||{};S.exams=S.exams||[];S.tests=S.tests||[];S.sessions=S.sessions||[];S.sets=S.sets||[];S.books=S.books||[];normP()}
+ S.tagMap=S.tagMap||{};S.exams=S.exams||[];S.tests=S.tests||[];S.sessions=S.sessions||[];S.sets=S.sets||[];S.books=S.books||[];S.notes=S.notes||[];normP()}
 function prep(){ // uzupełnia brakujące id i pozycje (nic widocznego nie zmienia)
  const need=(arr,pre)=>{const seen={};(arr||[]).forEach(r=>{if(!r.id){const b=pre+hs(cj(r));seen[b]=(seen[b]||0)+1;r.id=b+'-'+seen[b]}})};
  need(S.exams,'x');need(S.temp,'g');need(S.tests,'q');
  const uq=(list,set)=>list.forEach(r=>{if(set.has(r.id))r.id=r.id+'-'+hs(cj(r)).slice(0,6);set.add(r.id)});
- ['sessions','plan','series','sets','exams','temp','tests','books'].forEach(k=>uq(S[k]||[],new Set()));
+ ['sessions','plan','series','sets','exams','temp','tests','books','notes'].forEach(k=>uq(S[k]||[],new Set()));
  const pos=l=>{let m=-1;l.forEach(x=>{if(x._p!=null&&x._p>m)m=x._p});l.forEach(x=>{if(x._p==null)x._p=++m})};
  const ss=new Set(),ts=new Set();
  Object.values(S.syl||{}).forEach(secs=>{pos(secs);uq(secs,ss);secs.forEach(s=>{s.t=s.t||[];pos(s.t);uq(s.t,ts)})})}
 function flat(){prep();const R={};KINDS.forEach(k=>R[k]={});
  const add=(k,id,o)=>{R[k][id]={o,h:hs(cj(o))}};
- (S.sessions||[]).forEach(x=>add('sessions',x.id,x));(S.plan||[]).forEach(x=>add('plan_blocks',x.id,x));(S.series||[]).forEach(x=>add('series',x.id,x));(S.books||[]).forEach(x=>add('books',x.id,x));
+ (S.sessions||[]).forEach(x=>add('sessions',x.id,x));(S.plan||[]).forEach(x=>add('plan_blocks',x.id,x));(S.series||[]).forEach(x=>add('series',x.id,x));(S.books||[]).forEach(x=>add('books',x.id,x));(S.notes||[]).forEach(x=>add('notes',x.id,x));
  (S.exams||[]).forEach(x=>add('exams',x.id,x));(S.sets||[]).forEach(x=>add('goal_sets',x.id,x));(S.temp||[]).forEach(x=>add('temp_goals',x.id,x));(S.tests||[]).forEach(x=>add('quiz_results',x.id,x));
  Object.entries(S.weeks||{}).forEach(([w,g])=>add('weekly_goals',w,{g}));
  Object.entries(S.syl||{}).forEach(([sj,secs])=>secs.forEach(s=>{const{t,...rest}=s;add('sections',s.id,{...rest,_subj:sj});(t||[]).forEach(x=>add('topics',x.id,{...x,_sec:s.id,_subj:sj}))}));
@@ -44,7 +44,7 @@ function flat(){prep();const R={};KINDS.forEach(k=>R[k]={});
 function unflat(R){const vals=k=>Object.values(R[k]).map(x=>x.o),srt=(a,f)=>a.sort(f);
  S.sessions=srt(vals('sessions'),(a,b)=>(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:nat(a.id,b.id));
  S.plan=srt(vals('plan_blocks'),(a,b)=>(a.d||'')<(b.d||'')?-1:(a.d||'')>(b.d||'')?1:nat(a.id,b.id));
- S.series=srt(vals('series'),(a,b)=>nat(a.id,b.id));S.books=srt(vals('books'),(a,b)=>nat(a.id,b.id));
+ S.series=srt(vals('series'),(a,b)=>nat(a.id,b.id));S.books=srt(vals('books'),(a,b)=>nat(a.id,b.id));S.notes=srt(vals('notes'),(a,b)=>nat(a.id,b.id));
  S.exams=srt(vals('exams'),(a,b)=>(a.date||'')<(b.date||'')?-1:(a.date||'')>(b.date||'')?1:nat(a.id,b.id));
  S.sets=srt(vals('goal_sets'),(a,b)=>nat(a.id,b.id));S.temp=srt(vals('temp_goals'),(a,b)=>(a.from||'')<(b.from||'')?-1:(a.from||'')>(b.from||'')?1:nat(a.id,b.id));
  S.tests=srt(vals('quiz_results'),(a,b)=>(a.d||'')<(b.d||'')?-1:(a.d||'')>(b.d||'')?1:nat(a.id,b.id));
@@ -62,7 +62,7 @@ function unflat(R){const vals=k=>Object.values(R[k]).map(x=>x.o),srt=(a,f)=>a.so
  if(!S.sets.some(x=>x.id==S.active))S.active=S.sets[0].id}
 function dedupeForest(R){const g={};Object.keys(R.sessions).forEach(id=>{const h=R.sessions[id].o.h;if(h)(g[h]=g[h]||[]).push(id)});
  Object.values(g).forEach(ids=>{if(ids.length>1){ids.sort(nat);ids.slice(1).forEach(id=>delete R.sessions[id])}})}
-const skeleton=()=>({sets:[],active:null,weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',exams:[],plan:[],tests:[],syl:{},cur:{},series:[],books:[]});
+const skeleton=()=>({sets:[],active:null,weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',exams:[],plan:[],tests:[],syl:{},cur:{},series:[],books:[],notes:[]});
 
 /* ---------- znaczniki czasu, różnice, kolejka ---------- */
 function stamp(R){const now=Date.now();
@@ -109,7 +109,7 @@ function applyRows(items){if(!items.length)return false;const R=flat();stamp(R);
   if(del){if(R[k][id]){delete R[k][id];ch=true}st.loc[k][id]={d:1,ua};st.snap[k][id]={d:1,ua}}
   else{const o=row.data,h=hs(cj(o));if(!R[k][id]||R[k][id].h!==h)ch=true;R[k][id]={o,h};st.loc[k][id]={h,ua};st.snap[k][id]={h,ua}}}
  if(ch){dedupeForest(R);unflat(R)}return ch}
-let needR=false;const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)};
+let needR=false;const typing=()=>{const a=document.activeElement;return a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable)};
 function softRender(){if(!st.started)return;if(typing()){needR=true;return}render()}
 async function pullDelta(){const rows=await pullAll(false),items=[];KINDS.forEach(k=>rows[k].forEach(row=>items.push({k,row})));if(applyRows(items))softRender();cacheSoon()}
 async function verify(){const rows=await pullAll(true),{R:Rr}=fromRows(rows),R=flat();let bad=0,n=0;
