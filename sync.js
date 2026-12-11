@@ -22,7 +22,7 @@ const hs=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s
 
 /* ---------- S <-> rekordy ---------- */
 function normalizeS(){S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.temp=S.temp||[];S.weeks=S.weeks||{};
- S.tagMap=S.tagMap||{};S.exams=S.exams||[];S.tests=S.tests||[];S.sessions=S.sessions||[];S.sets=S.sets||[];S.books=S.books||[];S.notes=S.notes||[];normP()}
+ S.tagMap=S.tagMap||{};S.exams=S.exams||[];S.tests=S.tests||[];S.sessions=S.sessions||[];S.sets=S.sets||[];S.books=S.books||[];S.notes=S.notes||[];S.trash=S.trash||[];normP()}
 function prep(){ // uzupełnia brakujące id i pozycje (nic widocznego nie zmienia)
  const need=(arr,pre)=>{const seen={};(arr||[]).forEach(r=>{if(!r.id){const b=pre+hs(cj(r));seen[b]=(seen[b]||0)+1;r.id=b+'-'+seen[b]}})};
  need(S.exams,'x');need(S.temp,'g');need(S.tests,'q');

@@ -188,5 +188,5 @@ window.addEventListener('pagehide',()=>NT.flush());document.addEventListener('vi
  return t&&OPR[t.q]?h+`<div class="card"><button onclick="NT.open('${t.id}')">📝 Notatki do tego tematu${(S.notes||[]).some(x=>x.id==t.id)?' •':''}</button></div>`:h}}
 {const b=openTop;openTop=function(id){NT.mode=false;b(id)}}
 {const b=delT;delT=function(id){b(id);if(!findT(id))NT.purge([id])}}   /* po potwierdzeniu i usunięciu tematu znika też jego notatka */
-{const b=delDz;delDz=function(id){const d=(S.syl[sub]||[]).find(x=>x.id==id),ids=d?d.t.map(t=>t.id):[];b(id);NT.purge(ids.filter(i=>!findT(i)))}}
+/* przy delDz notatki zachowują się w koszu (purgeTrash wywołuje NT.purge przy trwałym usunięciu) */
 {const b=render;render=function(){if(!S.noteMig&&S.syl&&window.Sync&&Sync.mode!=='pending')NT.migrate();NT.flush(true);b()}}

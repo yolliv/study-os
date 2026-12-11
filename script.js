@@ -19,7 +19,7 @@ function pdur(s){s=String(s).trim().replace(',','.');let m;
  if(m=s.match(/^(\d+)\s*min$/i))return+m[1];
  const n=parseFloat(s);return isNaN(n)?null:Math.round(n*60)}
 function seed(){const g={};SUBJ.forEach(x=>g[x[0]]=x[2]);
- return{sets:[{id:'s1',name:'Standardowy',g}],active:'s1',weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',
+ return{sets:[{id:'s1',name:'Standardowy',g}],active:'s1',weeks:{},temp:[],sessions:[],tagMap:{},theme:'dark',trash:[],
  exams:[['fiz','2026-12-07'],['his','2027-01-29'],['pol','2027-02-15'],['bio','2027-02-17'],['mat','2027-03-18'],['ang','2027-03-29']].map(e=>({subj:e[0],date:e[1],prio:'normalny'}))}}
 const legacyRaw=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
 let S=seed(); // właściwy stan ładuje start aplikacji (sync.js): z chmury po zalogowaniu albo z localStorage w trybie lokalnym
@@ -60,8 +60,8 @@ Fizyka współczesna:Fizyka atomowa|Fizyka jądrowa`,his:`Gramatyka:Presente|Pre
 Słownictwo:Dom, rodzina, szkoła|Podróże i miejsca|Zdrowie i jedzenie|Praca i technologia
 Umiejętności:Rozumienie tekstu|Krótkie wypowiedzi pisemne|Wypowiedzi ustne`};
 function seedSyl(){const o={};let i=0;for(const[k,txt]of Object.entries(SYL))o[k]=txt.split('\n').map(l=>{const[n,t]=l.split(':');return{id:'d'+(++i),n,t:t.split('|').map(x=>({id:'t'+(++i),n:x.trim(),st:0,d:'',note:'',pr:'normalny',hard:false}))}});return o}
-let tab='dash',wo=0,ed=null,pending=null,sub='bio',xp={};S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];
-function toast(t){const e=$('#toast');e.textContent=t;e.className='s';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',2600)}
+let tab='dash',wo=0,ed=null,pending=null,sub='bio',xp={};S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.trash=S.trash||[];
+function toast(t,ms=2600){const e=$('#toast');e.textContent=t;e.className='s';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',ms)}
 const aset=()=>S.sets.find(x=>x.id==S.active)||S.sets[0];
 function compGoals(ws){const g={};SUBJ.forEach(x=>{const t=S.temp.find(t=>t.subj==x[0]&&ws>=wsOf(t.from)&&ws<=t.to);g[x[0]]=t?t.min:(aset().g[x[0]]||0)});return g}
 function freeze(){const cur=wsOf(today());S.sessions.forEach(s=>{const w=wsOf(s.s.slice(0,10));if(w<cur&&!S.weeks[w])S.weeks[w]=compGoals(w)})}
@@ -153,7 +153,7 @@ function exams(){const dd=e=>Math.round((pd(e.date)-pd(today()))/864e5);
  <div class="f"><input type="date" value="${e.date}" onchange="S.exams[${i}].date=this.value;save();render()"><select onchange="S.exams[${i}].prio=this.value;save()">${['niski','normalny','wysoki'].map(p=>`<option ${p==e.prio?'selected':''}>${p}</option>`).join('')}</select></div></div>`).join('');
  return l+'<div class="mu">Egzamin nie kończy nauki przedmiotu. Cel egzaminacyjny ustawisz w zakładce Cele.</div>'}
 function exportD(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='study-os-backup-'+today()+'.json';a.click()}
-async function importD(f){if(!f)return;if(window.Sync&&Sync.mode==='sync'&&!confirm('Przywrócenie kopii zastąpi dane także w chmurze i na innych urządzeniach. Kontynuować?'))return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.run=null;S.rdInit=S.rdInit||0;normP();save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
+async function importD(f){if(!f)return;if(window.Sync&&Sync.mode==='sync'&&!confirm('Przywrócenie kopii zastąpi dane także w chmurze i na innych urządzeniach. Kontynuować?'))return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.sessions)||!d.sets)throw 0;S=d;S.syl=S.syl||seedSyl();S.cur=S.cur||{};S.series=S.series||[];S.plan=S.plan||[];S.trash=S.trash||[];S.run=null;S.rdInit=S.rdInit||0;normP();save();render();toast('Przywrócono kopię')}catch(e){toast('Nieprawidłowy plik kopii')}}
 const MS=['Nie rozpoczęto','W trakcie nauki','Wymaga powtórki','W większości opanowany','Opanowany'],MW=[0,.3,.4,.75,1];
 const prog=a=>a.length?Math.round(a.reduce((x,t)=>x+MW[t.st],0)/a.length*100):0;
 const DZ={I:'Wymagania przekrojowe',II:'Mechanika',III:'Mechanika bryły sztywnej',IV:'Grawitacja i elementy astronomii',V:'Drgania',VI:'Termodynamika',VII:'Elektrostatyka',VIII:'Prąd elektryczny',IX:'Magnetyzm',X:'Fale i optyka',XI:'Fizyka atomowa',XII:'Elementy fizyki relatywistycznej i fizyka jądrowa'};
@@ -199,10 +199,7 @@ XII|Zastosowania i astrofizyka jądrowa|14-19|zastosowania promieniotwórczości
 function phSyl(){const m={},o=[];PH.split('\n').forEach((l,i)=>{const[r,n,q,z]=l.split('|');if(!m[r]){m[r]={id:'p'+r,n:r+'. '+DZ[r],t:[]};o.push(m[r])}m[r].t.push({id:'pf'+i,n,st:0,d:'',note:'',pr:'normalny',hard:false,q:r+':'+q,z:z.split(';')})});return o}
 const qSet=q=>{const[r,l]=q.split(':'),s=[];l.split(',').forEach(p=>{const[a,b]=p.split('-').map(Number);for(let i=a;i<=(b||a);i++)s.push(r+':'+i)});return s};
 function zRef(t){if(!t.q)return'';const[r,l]=t.q.split(':'),fk=qSet(t.q).filter(x=>FAK.includes(x));return`<ul class="mu" style="margin:6px 0 4px;padding-left:18px">${(t.z||[]).map(z=>`<li>${esc(z)}</li>`).join('')}</ul><div class="mu" style="font-size:12px">Źródło: Dz.U. 2024 poz. 1019, zał. 1, fizyka (zakres rozszerzony), wym. ${r}.${l.replace(/,/g,', '+r+'.')}${fk.length?' · fakultatywne (bez egzaminu): '+fk.map(x=>x.replace(':','.')).join(', '):''}</div>`}
-function covV(){if(sub!='fiz')return'';const have=new Set();S.syl.fiz.forEach(d=>d.t.forEach(t=>t.q&&qSet(t.q).forEach(x=>have.add(x))));
- const rows=Object.entries(CNT).map(([r,n])=>{const m=[];for(let i=1;i<=n;i++)if(!have.has(r+':'+i))m.push(i);return`<div class="row"><span>${r}. ${DZ[r]}</span><span>${n-m.length}/${n}${m.length?' · brak: '+m.join(', '):' ✓'}</span></div>`}).join('');
- const extra=S.syl.fiz.flatMap(d=>d.t).filter(t=>!t.q).length;
- return`<div class="card"><h3>Kontrola kompletności — wymagania z podstawy</h3>${rows}<div class="mu" style="margin-top:6px">Tematy własne/uzupełniające: ${extra}. Fakultatywne (${FAK.length}) są w bazie, ale nie są sprawdzane na maturze. Tekst wymagań odczytałem z kopii wydawcy załącznika do rozporządzenia (str. 309–323); oficjalny PDF CKE był dla mnie niedostępny.</div></div>`}
+const covV=()=>covV2();
 const ensure=()=>{S.syl=S.syl||seedSyl();S.cur=S.cur||{};if(!S.fizV2){S.bak=S.bak||{};S.bak.fiz=S.syl.fiz;S.syl.fiz=phSyl();S.fizV2=1;save()}if(!S.bioV2){S.bak=S.bak||{};S.bak.bio=S.syl.bio;S.syl.bio=bioSyl();S.bioV2=1;save()}};
 const BIO=`I. Chemizm życia|Składniki nieorganiczne|I.1:1-3|makroelementy i pierwiastki biogenne;mikroelementy Fe, I, F;rola wody (właściwości fizyczne i chemiczne)
 I. Chemizm życia|Węglowodany i białka|I.2:1-2|mono-, di- i polisacharydy, wiązania glikozydowe α i β;znaczenie węglowodanów;doświadczenie: skrobia;wiązanie peptydowe, białka proste i złożone;struktura I–IV-rzędowa;koagulacja i denaturacja;albuminy, globuliny, histony, kolagen, keratyna, hemoglobina, mioglobina
@@ -261,10 +258,111 @@ const lt=(g,i)=>/^XI\.2\.\d$/.test(g)?String.fromCharCode(96+i):i;
 const qAll=q=>q.split('+').flatMap(qSet);
 function zRef2(t){if(sub=='fiz')return zRef(t);if(!t.q)return'';const r=t.q.split('+').map(p=>{const[g,l]=p.split(':');return g+' pkt '+l.split(',').map(x=>x.split('-').map(n=>lt(g,+n)).join('–')).join(', ')}).join('; ');
  return`<ul class="mu" style="margin:6px 0 4px;padding-left:18px">${(t.z||[]).map(z=>`<li>${esc(z)}</li>`).join('')}</ul><div class="mu" style="font-size:12px">Źródło: Dz.U. 2024 poz. 1019, zał. 1, biologia (zakres rozszerzony), wym. ${r}</div>`}
-function covV2(){if(sub=='fiz')return covV();if(sub!='bio')return'';const have=new Set();S.syl.bio.forEach(d=>d.t.forEach(t=>t.q&&qAll(t.q).forEach(x=>have.add(x))));let tot=0,ok=0;
- const rows=CB.map(([g,n,lb])=>{const m=[];for(let i=1;i<=n;i++)if(!have.has(g+':'+i))m.push(lt(g,i));tot+=n;ok+=n-m.length;return m.length?`<div class="row"><span>${g} ${lb}</span><span>${n-m.length}/${n} · brak: ${m.join(', ')}</span></div>`:''}).join('');
- const extra=S.syl.bio.flatMap(d=>d.t).filter(t=>!t.q).length;
- return`<div class="card"><h3>Kontrola kompletności — wymagania z podstawy</h3><div class="row"><b>Pokryte wymagania: ${ok}/${tot}</b><span class="mu">${CB.length} grup</span></div>${rows||'<div class="mu">Każde wymaganie zakresu rozszerzonego ma przypisany temat.</div>'}<div class="mu" style="margin-top:6px">Tematy własne/uzupełniające: ${extra}. Wymagania odczytałem z kopii wydawcy (Nowa Era) załącznika do Dz.U. 2024 poz. 1019. Nie sprawdziłem jeszcze, czy zakres podstawowy biologii zawiera wymagania nieobecne w rozszerzonym.</div></div>`}
+const baseSyl=s=>s=='bio'?bioSyl():s=='fiz'?phSyl():seedSyl()[s]||[];
+const reqsOf=(s,q)=>!q?[]:s=='bio'?qAll(q):s=='fiz'?qSet(q):[];
+function sylGaps(s){
+ const cur=S.syl[s]||[],base=baseSyl(s),have=new Set(),topIds=new Set();
+ cur.forEach(d=>d.t.forEach(t=>{topIds.add(t.id);reqsOf(s,t.q).forEach(x=>have.add(x))}));
+ const reqs=[];let tot=0,ok=0;
+ if(s=='bio')CB.forEach(([g,n,lb])=>{const m=[];for(let i=1;i<=n;i++)if(!have.has(g+':'+i))m.push(lt(g,i));tot+=n;ok+=n-m.length;reqs.push({k:g+' '+lb,n,m})});
+ else if(s=='fiz')Object.entries(CNT).forEach(([r,n])=>{const m=[];for(let i=1;i<=n;i++)if(!have.has(r+':'+i))m.push(i);tot+=n;ok+=n-m.length;reqs.push({k:r+'. '+DZ[r],n,m})});
+ const missSec=[],missTop=[];
+ base.forEach(b=>{
+  const ex=cur.find(d=>d.id==b.id||d.n==b.n);
+  const mt=b.t.filter(bt=>!topIds.has(bt.id)&&(s=='bio'||s=='fiz'?reqsOf(s,bt.q).some(r=>!have.has(r)):!ex||!ex.t.some(t=>t.n==bt.n)));
+  if(!ex){if(mt.length||!b.t.length)missSec.push({b,mt:mt.length?mt:b.t})}
+  else if((s=='bio'||s=='fiz')&&mt.length)missTop.push({b,ex,mt});
+ });
+ const badReqs=reqs.filter(r=>r.m.length);
+ return{tot,ok,reqs,badReqs,missSec,missTop,gap:badReqs.length>0||missSec.length>0||missTop.length>0};
+}
+const findTrashFor=(s,b)=>(S.trash||[]).find(x=>x.subj==s&&(x.sec.id==b.id||x.sec.n==b.n));
+function insertSec(s,sec){
+ const list=S.syl[s]=S.syl[s]||[],base=baseSyl(s),bIdx=base.findIndex(b=>b.id==sec.id||b.n==sec.n);
+ if(list.some(d=>d.id==sec.id))sec.id='d'+Date.now()+Math.random().toString(36).slice(2,5);
+ sec.t=(sec.t||[]).map(t=>findT(t.id)?{...t,id:'t'+Date.now()+Math.random().toString(36).slice(2,5)}:t);
+ let idx=-1;
+ if(bIdx>=0)idx=list.findIndex(d=>base.findIndex(b=>b.id==d.id||b.n==d.n)>bIdx);
+ else if(sec._p!=null)idx=list.findIndex(d=>(d._p??1e9)>sec._p);
+ if(idx>=0)list.splice(idx,0,sec);else list.push(sec);
+ list.forEach((d,i)=>d._p=i);
+}
+function restoreTrash(tid,silent){
+ const it=(S.trash||[]).find(x=>x.tid==tid);if(!it)return;
+ S.trash=S.trash.filter(x=>x.tid!=tid);
+ insertSec(it.subj,JSON.parse(JSON.stringify(it.sec)));
+ if(!silent){save();render();toast('Przywrócono dział „'+it.sec.n+'”',3500)}
+}
+function purgeTrash(tid){
+ const it=(S.trash||[]).find(x=>x.tid==tid);if(!it)return;
+ const nn=it.sec.t.filter(t=>(S.notes||[]).some(n=>n.id==t.id&&n.h)).length;
+ if(!confirm('Trwale usunąć dział „'+it.sec.n+'”'+(nn?' i '+nn+' powiązanych notatek':'')+'?\n\nTej operacji nie można cofnąć.'))return;
+ const ids=it.sec.t.map(t=>t.id).filter(id=>!findT(id));
+ S.trash=(S.trash||[]).filter(x=>x.tid!=tid);
+ if(typeof NT!='undefined')NT.purge(ids);
+ save();render();toast('Usunięto trwale');
+}
+function restoreBaseOne(s,bid){
+ const g=sylGaps(s),ms=g.missSec.find(x=>x.b.id==bid),mt=g.missTop.find(x=>x.b.id==bid);
+ if(ms){
+  const tr=findTrashFor(s,ms.b);
+  if(tr){restoreTrash(tr.tid,true);return ms.b.n}
+  const cl=JSON.parse(JSON.stringify(ms.b));cl.t=JSON.parse(JSON.stringify(ms.mt));
+  insertSec(s,cl);return ms.b.n;
+ }
+ if(mt){
+  const cur=mt.ex,order=mt.b.t.map(t=>t.id);
+  mt.mt.forEach(t=>{const c=JSON.parse(JSON.stringify(t));if(findT(c.id))c.id='t'+Date.now()+Math.random().toString(36).slice(2,5);cur.t.push(c)});
+  cur.t.sort((a,b)=>{const ia=order.indexOf(a.id),ib=order.indexOf(b.id);return(ia<0?1e9:ia)-(ib<0?1e9:ib)});
+  cur.t.forEach((t,i)=>t._p=i);
+  return mt.b.n;
+ }
+ return null;
+}
+function restoreBaseDz(s,bid){const n=restoreBaseOne(s,bid);if(!n)return;save();render();toast('Przywrócono „'+n+'”',3500)}
+function restoreAllBase(s){
+ const g=sylGaps(s),ids=[...g.missSec.map(x=>x.b.id),...g.missTop.map(x=>x.b.id)];
+ let cnt=0;ids.forEach(id=>{if(restoreBaseOne(s,id))cnt++});
+ if(cnt){save();render();toast('Przywrócono brakujące działy ('+cnt+')',3500)}
+}
+function covV2(){
+ const g=sylGaps(sub),isPod=sub=='bio'||sub=='fiz';
+ if(!isPod&&!g.gap)return'';
+ const missItems=[
+  ...g.missSec.map(({b,mt})=>{const tr=findTrashFor(sub,b);return`<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(b.n)}</b> <span class="mu">(${mt.length} tem.${tr?' · w usuniętych, zachowa postęp':''})</span></span><button class="pr" onclick="restoreBaseDz('${sub}','${b.id}')">Przywróć dział</button></div>`}),
+  ...g.missTop.map(({b,mt})=>`<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(b.n)}</b> — brak ${mt.length} tem.: <span class="mu">${mt.map(t=>esc(t.n)).join(', ')}</span></span><button onclick="restoreBaseDz('${sub}','${b.id}')">Przywróć tematy</button></div>`)
+ ];
+ const missCount=g.missSec.length+g.missTop.length;
+ const missBlock=missCount?`<div style="margin-top:8px"><div class="row" style="margin-bottom:4px"><b>${isPod?'Brakujące działy/tematy z podstawy:':'Brakujące działy z domyślnego zakresu:'}</b>${missCount>1?`<button class="pr" onclick="restoreAllBase('${sub}')">Przywróć wszystkie (${missCount})</button>`:''}</div>${missItems.join('')}</div>`:'';
+ if(!isPod)return`<div class="card alert" id="covbox"><h3>⚠ Niespójność z domyślnym zakresem</h3><div class="mu">W tym przedmiocie brakuje działów z domyślnego zestawu.</div>${missBlock}</div>`;
+ const extra=(S.syl[sub]||[]).flatMap(d=>d.t).filter(t=>!t.q).length;
+ const reqRows=g.reqs.map(r=>`<div class="row"><span>${esc(r.k)}</span><span>${r.n-r.m.length}/${r.n}${r.m.length?' · brak: '+r.m.join(', '):' ✓'}</span></div>`).join('');
+ const badRows=g.badReqs.map(r=>`<div class="row"><span>${esc(r.k)}</span><span>${r.n-r.m.length}/${r.n} · brak: ${r.m.join(', ')}</span></div>`).join('');
+ const srcNote=sub=='bio'
+  ?`Tematy własne/uzupełniające: ${extra}. Wymagania odczytałem z kopii wydawcy (Nowa Era) załącznika do Dz.U. 2024 poz. 1019. Nie sprawdziłem jeszcze, czy zakres podstawowy biologii zawiera wymagania nieobecne w rozszerzonym.`
+  :`Tematy własne/uzupełniające: ${extra}. Fakultatywne (${FAK.length}) są w bazie, ale nie są sprawdzane na maturze. Tekst wymagań odczytałem z kopii wydawcy załącznika do rozporządzenia (str. 309–323); oficjalny PDF CKE był dla mnie niedostępny.`;
+ if(g.gap){
+  return`<div class="card alert" id="covbox"><h3>⚠ Niespójność z podstawą programową</h3>
+  <div class="row"><b>Pokryte wymagania: ${g.ok}/${g.tot}</b><span style="color:var(--wn)">brakuje ${g.tot-g.ok} ${g.tot-g.ok==1?'wymagania':'wymagań'}</span></div>
+  ${missBlock}
+  ${g.badReqs.length?`<details style="margin-top:8px"><summary class="mu" style="cursor:pointer">Brakujące wymagania szczegółowe (${g.badReqs.length})</summary><div style="margin-top:6px">${badRows}</div></details>`:''}
+  <div class="mu" style="margin-top:6px">${srcNote}</div></div>`;
+ }
+ return`<div class="card" id="covbox"><h3>Kontrola kompletności — wymagania z podstawy</h3>
+ <div class="row"><b>Pokryte wymagania: ${g.ok}/${g.tot} ✓</b><span class="mu">${sub=='bio'?CB.length+' grup':Object.keys(CNT).length+' działów'}</span></div>
+ ${sub=='fiz'?`<details style="margin-top:6px"><summary class="mu" style="cursor:pointer">Pokaż wszystkie działy</summary><div style="margin-top:6px">${reqRows}</div></details>`:'<div class="mu" style="margin-top:4px">Każde wymaganie zakresu rozszerzonego ma przypisany temat.</div>'}
+ <div class="mu" style="margin-top:6px">${srcNote}</div></div>`;
+}
+function trashV(){
+ const list=(S.trash||[]).filter(x=>x.subj==sub);if(!list.length)return'';
+ return`<div class="card" id="trashbox" style="margin-top:12px"><h3>Usunięte działy (${list.length})</h3>
+ <div class="mu" style="margin-bottom:8px">Usunięte działy możesz przywrócić razem z postępem i notatkami albo usunąć trwale.</div>
+ ${list.map(x=>{
+  const nn=x.sec.t.filter(t=>(S.notes||[]).some(n=>n.id==t.id&&n.h)).length,dn=x.sec.t.filter(t=>t.st>0).length;
+  return`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><div><b>${esc(x.sec.n)}</b> <span class="mu">· ${x.sec.t.length} tem.${dn?' · '+dn+' z postępem':''}${nn?' · '+nn+' not.':''} · usunięto ${esc(x.at)}</span></div>
+  <div class="f"><button class="pr" onclick="restoreTrash('${x.tid}')">Przywróć</button><button onclick="purgeTrash('${x.tid}')">Usuń trwale</button></div></div>`;
+ }).join('')}</div>`;
+}
 const findT=id=>{for(const k in S.syl)for(const d of S.syl[k])for(const t of d.t)if(t.id==id)return t};
 function openS(id){sub=id;tab='subj';render()}
 function curW(){ensure();const l=SUBJ.map(x=>{const t=findT((S.cur[x[0]]||{}).t);return t?`<div class="row" style="cursor:pointer" onclick="openS('${x[0]}')"><span>${x[1]}</span><b>${esc(t.n)}</b></div>`:''}).join('');return`<div class="card" style="margin-top:12px"><h3>Aktualnie się uczę</h3>${l||'<div class="mu">Wybierz temat na stronie przedmiotu (karta przedmiotu na dashboardzie).</div>'}</div>`}
@@ -272,12 +370,15 @@ function touch(t){t.d=today();if(t.st==0)t.st=1}
 function setT(id,k,v){const t=findT(id);t[k]=v;if(k=='st'){t.d=today();if(v==4){if(!t.u)t.u=today()}else delete t.u}save();render()}
 function delT(id){const t=findT(id);if(!t)return;const hasN=(S.notes||[]).some(x=>x.id==id&&x.h);
  if(!confirm('Usunąć temat „'+t.n+'”?'+(hasN?' Zostanie usunięta także Twoja notatka do tego tematu.':'')+'\n\nTej operacji nie można cofnąć.'))return;
- S.syl[sub].forEach(d=>d.t=d.t.filter(t=>t.id!=id));save();render()}
+ S.syl[sub].forEach(d=>d.t=d.t.filter(t=>t.id!=id));save();render();
+ if((sub=='bio'||sub=='fiz')&&sylGaps(sub).gap)toast('Usunięto temat „'+t.n+'” — niespójność z podstawą programową (możesz przywrócić poniżej)',4000)}
 function addTopic(did){const v=$('#nt'+did).value.trim();if(!v)return;S.syl[sub].find(d=>d.id==did).t.push({id:'t'+Date.now(),n:v,st:0,d:'',note:'',pr:'normalny',hard:false});save();render()}
 function addDz(){const v=$('#nd').value.trim();if(!v)return;S.syl[sub].push({id:'d'+Date.now(),n:v,t:[]});save();render()}
-function delDz(id){const d=S.syl[sub].find(x=>x.id==id);if(!d)return;const nn=d.t.filter(t=>(S.notes||[]).some(n=>n.id==t.id&&n.h)).length;
- if(!confirm('Usunąć dział „'+d.n+'” razem z '+d.t.length+' tematami'+(nn?' i '+nn+' notatkami':'')+'?\n\nTej operacji nie można cofnąć.'))return;
- S.syl[sub]=S.syl[sub].filter(x=>x.id!=id);save();render()}
+function delDz(id){const list=S.syl[sub]||[],d=list.find(x=>x.id==id);if(!d)return;const nn=d.t.filter(t=>(S.notes||[]).some(n=>n.id==t.id&&n.h)).length;
+ if(!confirm('Usunąć dział „'+d.n+'” ('+d.t.length+' tematów'+(nn?', '+nn+' notatek':'')+')?\n\nDział trafi do usuniętych — będziesz mógł go przywrócić.'))return;
+ S.trash=S.trash||[];S.trash.unshift({tid:'tr'+Date.now(),subj:sub,at:today(),sec:JSON.parse(JSON.stringify(d))});
+ S.syl[sub]=list.filter(x=>x.id!=id);save();render();
+ toast(sylGaps(sub).gap?'Usunięto dział „'+d.n+'” — niespójność z podstawą programową (możesz przywrócić)':'Usunięto dział „'+d.n+'” — możesz go przywrócić poniżej',4200)}
 function setCur(k,v){S.cur[sub]=S.cur[sub]||{};S.cur[sub][k]=v;if(k=='t'&&v){const t=findT(v);if(t.st==0)t.st=1}save();render()}
 function saveTop(){const c=S.cur[sub]||{},m=pdur($('#sm').value);if(!c.t||!m||m<=0){toast('Wybierz temat i podaj czas, np. 45 min');return}
  const n=new Date();S.sessions.push({id:'m'+Date.now(),src:'manual',n:'',s:ymd(n)+'T'+pad(n.getHours())+':'+pad(n.getMinutes()),m,subj:sub,k:'study',t:NAME[sub],top:c.t});touch(findT(c.t));save();render();toast('Sesja zapisana — wlicza się do celu tygodniowego')}
@@ -292,12 +393,14 @@ function subjV(){ensure();const ws=wsOf(today()),st=wk(ws),g=goals(ws)[sub],d=st
  const sel=`<select onchange="setCur('t',this.value)" style="max-width:100%"><option value="">— wybierz temat —</option>${S.syl[sub].map(x=>`<optgroup label="${esc(x.n)}">${x.t.map(t=>`<option value="${t.id}" ${t.id==c.t?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
  const tree=S.syl[sub].map(x=>{const pr=prog(x.t),op=xp[x.id];return`<div class="card"><div class="row" style="cursor:pointer" onclick="xp['${x.id}']=!xp['${x.id}'];render()"><b>${op?'▾':'▸'} ${esc(x.n)}</b><span class="mu">${pr}% · ${x.t.length} tem.</span></div><div class="bar"><i style="width:${pr}%"></i></div>
  ${op?x.t.filter(fl).map(topicRow).join('')+`<div class="f" style="margin-top:8px"><input type="text" id="nt${x.id}" placeholder="Własny temat"><button onclick="addTopic('${x.id}')">Dodaj temat</button><button onclick="delDz('${x.id}')">Usuń dział</button></div>`:''}</div>`}).join('');
+ const sg=sylGaps(sub);
  return`<div class="f" style="margin-bottom:12px">${chips}</div><div class="f" style="margin-bottom:12px"><span class="mu">Filtr:</span>${[['all','Wszystkie'],['0','Nie zaczęte'],['1','W trakcie'],['4','Umiem']].map(([k,n])=>`<button class="${sf==k?'on':''}" onclick="sf='${k}';render()">${n}</button>`).join(' ')}</div>
  <div class="card"><div class="row"><b>${NAME[sub]}</b><span class="big">${mp}%</span></div><div class="mu">ogólne opanowanie materiału (wg statusów tematów)</div><div class="bar"><i style="width:${mp}%"></i></div>
- <div class="mu">Ten tydzień: ${fmt(d)} / ${fmt(g)} (${p}%) · Egzamin: ${ex?ex.date+' (za '+Math.round((pd(ex.date)-pd(today()))/864e5)+' dni)':'brak'} · Przerabiany dział: ${dz?esc(dz.n):'—'} · Umiem: ${all.filter(t=>t.st==4).length}/${all.length} (${all.length?Math.round(all.filter(t=>t.st==4).length/all.length*100):0}%)</div></div>
+ <div class="mu">Ten tydzień: ${fmt(d)} / ${fmt(g)} (${p}%) · Egzamin: ${ex?ex.date+' (za '+Math.round((pd(ex.date)-pd(today()))/864e5)+' dni)':'brak'} · Przerabiany dział: ${dz?esc(dz.n):'—'} · Umiem: ${all.filter(t=>t.st==4).length}/${all.length} (${all.length?Math.round(all.filter(t=>t.st==4).length/all.length*100):0}%)</div>
+ ${sg.gap?`<div style="margin-top:6px;color:var(--wn);font-size:13px">⚠ ${sub=='bio'||sub=='fiz'?`Niespójność z podstawą programową (${sg.ok}/${sg.tot} wymagań)`:'Brakuje działów z domyślnego zakresu'} — <a href="#covbox" style="color:inherit;text-decoration:underline" onclick="event.preventDefault();document.getElementById('covbox').scrollIntoView({behavior:'smooth'})">zobacz i przywróć</a></div>`:''}</div>
  <div class="card"><h3>Aktualnie się uczę</h3><div class="f"><label>Temat${sel}</label><label>Cel nauki<input type="text" value="${esc(c.g||'')}" onchange="setCur('g',this.value)"></label><label>Notatki<input type="text" value="${esc(c.n||'')}" onchange="setCur('n',this.value)"></label></div>
  <div class="f" style="margin-top:10px"><label>Zapisz sesję do tematu<input type="text" id="sm" size="10" placeholder="45 min"></label><button class="pr" onclick="saveTop()">Zapisz sesję</button><button onclick="setCur('t','')">Zakończ temat</button></div></div>
- <h3 style="margin:16px 0 8px">Zakres materiału</h3>${covV2()}${tree}<div class="f"><input type="text" id="nd" placeholder="Nowy dział"><button onclick="addDz()">Dodaj dział</button></div>`}
+ <h3 style="margin:16px 0 8px">Zakres materiału</h3>${covV2()}${tree}<div class="f"><input type="text" id="nd" placeholder="Nowy dział"><button onclick="addDz()">Dodaj dział</button></div>${trashV()}`}
 const OPR={'III.3:1-5':{
  intro:['Enzymy to biokatalizatory: przyspieszają reakcje, obniżając energię aktywacji, a same nie zużywają się w reakcji. Większość to białka, ale istnieją też rybozymy, czyli cząsteczki RNA o właściwościach katalitycznych.','Enzymy wyznaczają tempo metabolizmu, więc temat łączy się z białkami (I.2), szlakami metabolicznymi (III.1), fotosyntezą i oddychaniem (III.4–5) oraz biotechnologią (enzymy restrykcyjne, polimerazy, ligazy: XV.3).','Zanim zaczniesz: struktury białek, pojęcia substratu i produktu, energia aktywacji.'],
  cele:['opisujesz budowę enzymu (centrum aktywne, apoenzym, kofaktor)','wyjaśniasz swoistość substratową i katalizę (indukcyjne dopasowanie)','wymieniasz sposoby regulacji: aktywacja, inhibicja, sprzężenie zwrotne ujemne','przewidujesz wpływ temperatury, pH i stężenia substratu na szybkość reakcji','planujesz doświadczenie z próbą kontrolną i badawczą (katalaza; proteinaza tylko w zakresie rozszerzonym, wg ZPE)'],
