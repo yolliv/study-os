@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Edytory i IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Środowisko lokalne i logi
+.env
+.env.*
+*.log
